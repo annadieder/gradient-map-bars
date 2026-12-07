@@ -687,7 +687,7 @@ $('#dlSvg').onclick=async()=>{const svg=exportSvg(),name='gradient-map-bars.svg'
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
 
 /* ---------- tooltip ---------- */
-{const tip=document.getElementById('mapTip'),svg=document.getElementById('mapSvg');let _last=null;
+{const tip=document.createElement('div');tip.id='mapTip';document.body.appendChild(tip);const svg=document.getElementById('mapSvg');let _last=null;
 svg.addEventListener('mousemove',e=>{
   const el=e.target.closest('[data-name]');
   if(!el){tip.style.display='none';_last=null;return}
@@ -701,6 +701,5 @@ window.__dbg=()=>({ccOf,geocode,exportSvg,availability,areaCentre,TCACHE,ROLES,G
 syncControls();renderGrads();readData();render();
 }
 </script>
-<div id="mapTip"></div>
 </body>
 </html>
