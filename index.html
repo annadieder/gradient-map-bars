@@ -567,7 +567,7 @@ function buildLegend(SC,used,y0){
 }
 let tplDrawn='';
 const basemap=(T,SC)=>{let t=T.text;
-  if(AREA&&SC){const F={},TIPS={};ITEMS.forEach(it=>{const id=AREAMAP[it.name];if(id){F[id]=colorOf(it,SC);TIPS[id]=` data-name="${esc(it.name)}" data-value="${esc(valText(it))}"${it.region?` data-extra="${esc(it.region)}"`:''}` }});t=t.replace(/<(path|polygon)([^>]*?)\sid="([^"]+)"([^>]*?)fill="[^"]*"/g,(m,tag,a,id,b)=>F[id]?`<${tag}${a} id="${id}"${TIPS[id]||''}${b}fill="${F[id]}"`:m)}if(S.bg==='dark')t=t.replace(/fill="#(cecece|e6e7e8)"/gi,'fill="#3b3f46"').replace(/stroke="#fff(fff)?"/gi,'stroke="#121417"');
+  if(AREA&&SC){const F={},TIPS={};ITEMS.forEach(it=>{const id=AREAMAP[it.name];if(id){F[id]=colorOf(it,SC);TIPS[id]=` data-name="${esc(it.name)}" data-value="${esc(valText(it))}"${it.region?` data-extra="${esc(it.region)}"`:''}` }});const noTip=x=>x.replace(/\sdata-(name|value|extra)="[^"]*"/g,'');t=t.replace(/<(path|polygon)([^>]*?)\sid="([^"]+)"([^>]*?)fill="[^"]*"/g,(m,tag,a,id,b)=>F[id]?`<${tag}${noTip(a)} id="${id}"${TIPS[id]||''}${noTip(b)}fill="${F[id]}"`:m)}if(S.bg==='dark')t=t.replace(/fill="#(cecece|e6e7e8)"/gi,'fill="#3b3f46"').replace(/stroke="#fff(fff)?"/gi,'stroke="#121417"');
   return`<g id="Basemap" transform="scale(${+T.s.toFixed(6)}) translate(${-T.cx},${-T.cy})">${t}</g>`};
 const LBL={};
 function areaCentre(T,id){const k=T.key+'|'+id;if(LBL[k])return LBL[k];
@@ -649,8 +649,15 @@ function exportSvg(){
   const T=getTemplate(whichMap());if(!T.text)return'';
   const SC=colorScale(),used=new Set(['Basemap']),mapH=Math.ceil(T.h);
   const pts=buildPoints(T,SC,used),L=buildLegend(SC,used,mapH+LEGGAP),B=buildBars(AW,SC,used,mapH+LEGGAP+L.h+60),H=B.h;
-  return`<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${AW}" height="${H}" viewBox="0 0 ${AW} ${H}">${L.defs}`+
-    `<g id="Map">${basemap(T,SC)}${pts}</g>${L.svg}${B.bars}</svg>`;
+  return cleanSvg(`<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${AW}" height="${H}" viewBox="0 0 ${AW} ${H}">${L.defs}`+
+    `<g id="Map">${basemap(T,SC)}${pts}</g>${L.svg}${B.bars}</svg>`);
+}
+/* Make the file strict XML so Illustrator opens it without complaint: hover-tooltip data (data-name/value/extra) is for the tool only and is left out, one copy of each attribute per tag, no stray control characters. */
+function cleanSvg(svg){
+  svg=svg.replace(/\sdata-(name|value|extra)="[^"]*"/g,'').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').replace(/<([A-Za-z][\w:.-]*)((?:\s+[\w:.-]+="[^"]*")*)(\s*\/?)>/g,(m,tag,attrs,end)=>{
+    const seen=new Set();let out='';attrs.replace(/\s+([\w:.-]+)="([^"]*)"/g,(x,k,v)=>{if(!seen.has(k)){seen.add(k);out+=` ${k}="${v}"`}return''});return`<${tag}${out}${end}>`});
+  try{const err=new DOMParser().parseFromString(svg,'image/svg+xml').querySelector('parsererror');if(err)console.warn('SVG export check:',err.textContent)}catch(e){}
+  return svg;
 }
 
 /* ---------- controls ---------- */
@@ -684,7 +691,7 @@ $('#resetAll').onclick=()=>{S=Object.assign({},D,{data:S.data,coords:S.coords,re
 let DL=null;if(window.claude&&typeof window.claude.use==='function')window.claude.use('downloads').then(d=>DL=d).catch(()=>{});
 $('#dlSvg').onclick=async()=>{const svg=exportSvg(),name='gradient-map-bars.svg';if(!svg)return;
   if(DL){try{await DL.save({filename:name,data:svg});say('Saved')}catch(e){say(e&&e.code==='declined'?'Cancelled':'Download unavailable here')}return}
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
 
 /* ---------- tooltip ---------- */
 {const tip=document.createElement('div');tip.id='mapTip';document.body.appendChild(tip);const svg=document.getElementById('mapSvg');let _last=null;
