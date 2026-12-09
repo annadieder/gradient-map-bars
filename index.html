@@ -791,7 +791,7 @@ function render(){
   const key=whichMap(),T=getTemplate(key),SC=colorScale();
   $('#proof').style.background=bgHex();$('#proof').style.setProperty('--tagc',inkHex());
   $$('.sw').forEach(b=>b.classList.toggle('on',b.dataset.bg===S.bg));
-  $('#mapTag').textContent=(key==='us'?'US map':'World map')+' · artboard 1200 wide';
+  $('#mapTag').textContent='';
   $$('.c2').forEach(e=>e.classList.toggle('hide',+S.cols!==2));$$('.c1').forEach(e=>e.classList.toggle('hide',+S.cols===2));
   if(needCountries()&&!IDX&&ITEMS.some(i=>!i.country)&&!loadCities.busy){loadCities.busy=1;loadCities().then(()=>{readData();render()})}
   {const miss=needCountries()&&FIDX&&AREA!=='us'?ITEMS.filter(i=>!countryOf(i)).map(i=>i.name):[];$('#flagSt').textContent=miss.length?'No country found for: '+miss.join(', '):''}
@@ -800,7 +800,7 @@ function render(){
   const used=new Set(),L=buildLegend(SC,used,T.h+LEGGAP);
   $('#mapSvg').setAttribute('viewBox',`0 0 ${AW} ${(T.h+LEGGAP+L.h+10).toFixed(1)}`);
   $('#mapDyn').innerHTML=L.defs+buildPoints(T,SC,used)+L.svg;
-  if(AREA==='world'&&HIDLAB.length)$('#mapTag').textContent+=` · ${HIDLAB.length} map label${HIDLAB.length>1?'s':''} hidden to avoid overlap (${HIDLAB.join(', ')}) — lower the map text size to fit more`;
+  if(AREA==='world'&&HIDLAB.length)$('#mapTag').textContent=`${HIDLAB.length} map label${HIDLAB.length>1?'s':''} hidden to avoid overlap (${HIDLAB.join(', ')}) — lower the map text size to fit more`;
   const B=buildBars(AW,SC,used,0),bs=$('#barSvg');
   bs.setAttribute('viewBox',`0 0 ${AW} ${B.h}`);bs.innerHTML=B.bars;
 }
