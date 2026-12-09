@@ -26,6 +26,10 @@ button,input,select,textarea{font:inherit;color:inherit}
 label.off{opacity:.4;cursor:not-allowed}label.off input{cursor:not-allowed}
 p.note{font-style:italic;font-weight:300;font-size:12px;color:var(--mute);margin:-4px 0 8px}
 #mkBox.off{opacity:.4;pointer-events:none}
+.affix{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:10px 0}
+.afhd{font-weight:600;font-size:13px;margin-bottom:6px}.affix p.note{margin:0 0 8px}.affix p.note:last-child{margin:6px 0 0}
+.afgrid{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:5px 8px;align-items:center}
+.afgrid input{width:100%;min-height:30px}.afcol{font-size:12px;color:var(--mute)}.afrow{font-size:13px}
 .off{opacity:.4;cursor:not-allowed}.off *{cursor:not-allowed}.seg button:disabled{opacity:.4;cursor:not-allowed}
 </style>
 </head>
@@ -112,9 +116,19 @@ textarea{width:100%;height:110px;border:1px solid var(--line);border-radius:6px;
   <h2>Labels</h2>
   <div class="row"><label><input type="checkbox" data-k="showName"> Name</label><select data-k="namePos" aria-label="Name position"><option value="outStart">Before bar</option><option value="inStart">Inside start</option><option value="inEnd">Inside end</option><option value="outEnd">After bar</option></select></div>
   <div class="row"><label><input type="checkbox" data-k="showValue"> Value</label><select data-k="valuePos" aria-label="Value position"><option value="outStart">Before bar</option><option value="inStart">Inside start</option><option value="inEnd">Inside end</option><option value="outEnd">After bar</option></select></div>
-  <div class="row" id="avRank"><label><input type="checkbox" data-k="rank"> Rank</label><select data-k="rankPos" aria-label="Rank position"><option value="left">Left of name</option><option value="right">Right of name</option></select><label><input type="checkbox" data-k="rankHash"> Add # before rank</label></div>
+  <div class="row" id="avRank"><label><input type="checkbox" data-k="rank"> Rank</label><select data-k="rankPos" aria-label="Rank position"><option value="left">Left of name</option><option value="right">Right of name</option></select></div>
   <div class="row" id="avHeaders"><label><input type="checkbox" data-k="headers"> Column titles</label></div>
   <div class="row" id="avMapLab"><span class="sub">Map</span><label><input type="checkbox" data-k="mapName"> Name</label><label><input type="checkbox" data-k="mapValue"> Value</label><select data-k="mapValCol" id="mapValSel" aria-label="Value shown on the map"></select><label>Size <input type="number" data-k="mapFs" step="1" min="6"></label></div>
+  <div class="affix">
+    <div class="afhd">Add text before or after values</div>
+    <p class="note">Typed exactly as shown, next to each value: e.g. <b>#</b> or <b>$</b> before, <b>K</b> or <b>%</b> after. Add a space if you want one.</p>
+    <div class="afgrid"><span></span><span class="afcol">Before</span><span class="afcol">After</span>
+      <span class="afrow" id="afRankLab">Rank</span><input type="text" data-k="rankPre" placeholder="e.g. #" aria-label="Text before each rank"><input type="text" data-k="rankSuf" aria-label="Text after each rank">
+      <span class="afrow">Bar values</span><input type="text" data-k="valPre" placeholder="e.g. $" aria-label="Text before each bar value"><input type="text" data-k="valSuf" placeholder="e.g. K" aria-label="Text after each bar value">
+      <span class="afrow">Map values</span><input type="text" data-k="mapPre" placeholder="e.g. $" aria-label="Text before each map value"><input type="text" data-k="mapSuf" placeholder="e.g. %" aria-label="Text after each map value">
+    </div>
+    <p class="note" id="afNote">Map values is for the value labels on the map. A rank shown on the map uses the Rank boxes.</p>
+  </div>
   <div class="row"><span class="sub">Text</span><label>Size <input type="number" data-k="fs" step="1" min="6"></label></div>
   <div class="row"><span class="sub">Legend</span><input type="text" data-k="legTitle" style="flex:1" aria-label="Legend title"><label id="avStops">Stops <input type="number" data-k="legTicks" min="2" max="11" step="1" style="width:56px"></label></div>
 
@@ -192,7 +206,7 @@ const TEMPLATES={
 const D={data:'',coords:{},grad:'viridis',custom:['#2b1a5e','#c2367a','#ffcf5c'],gradEdit:{},gradType:'linear',dgrad:'orTeal',divMid:'',rev:false,scale:'linear',
   bg:'light',bgc:'#f3ede4',r:7,ptStroke:'dark',marker:'dot',mRank:false,spread:false,barMode:'scaled',flags:'none',iso:false,mapName:false,mapValue:false,mapFs:20,
   cols:2,sort:'asis',sort2:'asis',shared:true,headers:true,rank:true,showName:true,namePos:'outStart',showValue:true,valuePos:'outEnd',
-  barH:26,barGap:12,colGap:60,font:'Arial',fs:20,prefix:'',suffix:'',fmt:'comma',legTitle:'',legTicks:3,rankPos:'left',rankHash:false,mapValCol:'',colorBy:'gradient',regColors:{},valCol:'',labCol:'',sig:''};
+  barH:26,barGap:12,colGap:60,font:'Arial',fs:20,prefix:'',suffix:'',fmt:'comma',legTitle:'',legTicks:3,rankPos:'left',rankPre:'',rankSuf:'',valPre:'',valSuf:'',mapPre:'',mapSuf:'',mapValCol:'',colorBy:'gradient',regColors:{},valCol:'',labCol:'',sig:''};
 const V='20261207c',NC={cache:'no-store'};
 const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 try{['gmb3:s','gmb2:s'].forEach(k=>localStorage.removeItem(k))}catch(e){}
@@ -511,11 +525,13 @@ function colorScale(){
 const fmtNum=v=>{let s;if(S.fmt==='short'){const a=Math.abs(v);s=a>=1e9?(v/1e9).toFixed(1)+'B':a>=1e6?(v/1e6).toFixed(1)+'M':a>=1e3?(v/1e3).toFixed(1)+'K':d3.format(',')(Math.round(v))}else if(S.fmt==='raw')s=String(+v.toFixed(2));else s=d3.format(',')(Math.round(v*100)/100);return S.prefix+s+S.suffix};
 const fmtExact=(v,gi)=>{const f=GFMT[gi]||{p:S.prefix,s:S.suffix};return f.p+d3.format(',')(Math.round(v*100)/100)+f.s};
 const valText=it=>it.label||fmtExact(it.value,it.gi);
-const rk=it=>it.rank?(S.rankHash?'#':'')+it.rank:'';
+const rk=it=>it.rank?S.rankPre+it.rank+S.rankSuf:'';
+const barVal=it=>S.valPre+valText(it)+S.valSuf;
 /* the value written on the map: same as the bars, or any column the user picks (rank gets the # option) */
-const mapText=it=>{const h=S.mapValCol;if(!h||!it.row)return valText(it);const g=GROUPS[it.gi],r=ROLES[it.gi];if(!g)return valText(it);
-  let c=g.headers.indexOf(h);if(c<0){const c0=GROUPS[0].headers.indexOf(h);if(c0>=0&&c0<g.headers.length)c=c0}if(c<0)return valText(it);
-  if(c===r.rank)return rk(it);if(c===r.value&&!it.label)return valText(it);return String(it.row[c]??'').trim()};
+const mapText=it=>{const r=mapRaw(it);return r.rank?r.t:S.mapPre+r.t+S.mapSuf};
+const mapRaw=it=>{const V={t:valText(it)},h=S.mapValCol;if(!h||!it.row)return V;const g=GROUPS[it.gi],r=ROLES[it.gi];if(!g)return V;
+  let c=g.headers.indexOf(h);if(c<0){const c0=GROUPS[0].headers.indexOf(h);if(c0>=0&&c0<g.headers.length)c=c0}if(c<0)return V;
+  if(c===r.rank)return{t:rk(it),rank:true};if(c===r.value&&!it.label)return V;return{t:String(it.row[c]??'').trim()}};
 
 /* ---------- map template (world or US, picked from the data) ---------- */
 const PROJ={robinson:()=>d3.geoRobinson(),equalEarth:()=>d3.geoEqualEarth(),naturalEarth:()=>d3.geoNaturalEarth1(),winkel:()=>d3.geoWinkel3(),miller:()=>d3.geoMiller(),mercator:()=>d3.geoMercator(),equirect:()=>d3.geoEquirectangular(),albersUsa:()=>d3.geoAlbersUsa()};
@@ -598,6 +614,7 @@ function availability(){const n=ITEMS.length>0,two=+S.cols===2;
   setAvail($('#avFlags'),flagsOK(),n?'All places are in the US':'Load data first');
   setAvail($('#avIso'),isoOK(),!n?'Load data first':allUS()?'All places are in the US':'The names are already countries');
   setAvail($('#avRank'),HASRANK,'Your data has no rank column');
+  ['#afRankLab','[data-k=rankPre]','[data-k=rankSuf]'].forEach(q=>setAvail($(q),HASRANK,'Your data has no rank column'));
   setAvail($('#avHeaders'),titlesAvail,two&&GROUPS.length<2?'Titles come from two side-by-side tables':'Load data first');
   setAvail($('#avMapLab'),n&&(hasPoints()||!!AREA),'Locate places first (Add lat/long)');
   setAvail($('#avStops'),!byRegion(),'Not used when colouring by region');
@@ -665,7 +682,7 @@ function buildBars(width,SC,used,y0){
     if(rkP&&rp!=='beforeName'&&rp!=='afterName')s[rp].push(rkP);
     if(S.showName){const c=isoOn()?countryOf(it):null,n=c&&c.iso?['n',it.name+', '+c.iso,it.name,c.iso]:['n',it.name];
       if(rkP&&rp==='beforeName')s[S.namePos].push(rkP);s[S.namePos].push(n);if(rkP&&rp==='afterName')s[S.namePos].push(rkP)}
-    if(S.showValue)s[S.valuePos].push(['v',valText(it)]);return s};
+    if(S.showValue)s[S.valuePos].push(['v',barVal(it)]);return s};
   const wOf=list=>list.reduce((a,[,t])=>a+tw(t,fs),0)+gap*Math.max(0,list.length-1);
   const rowH=+S.barH+(+S.barGap),headH=S.headers&&titles.some(Boolean)?Math.round(fs*2):0;
   let out='';
