@@ -552,6 +552,18 @@ function buildBars(width,SC,used,y0){
   const bottom=y0+headH+Math.max(0,...cols.map(c=>c.length))*rowH-(+S.barGap);
   return{bars:G('Bar chart',out,used),h:Math.ceil(bottom+M)};
 }
+/* Fewest gradient stops that still match the colour scale, so the exported gradient is easy to edit.
+   Custom gradient: exactly the colours picked. Presets: add a stop only where a straight blend between
+   neighbouring stops would drift visibly (more than 3/255 on any channel) from the real scale. */
+function legendStops(f){
+  if(S.grad==='custom'){const c=S.custom.map(x=>d3.color(x).formatHex());if(S.rev)c.reverse();
+    return c.length<2?[[0,c[0]||'#888888'],[1,c[0]||'#888888']]:c.map((x,i)=>[i/(c.length-1),x])}
+  const N=256,P=d3.range(N+1).map(i=>{const c=d3.rgb(f(i/N));return[c.r,c.g,c.b]}),keep=new Set([0,N]);
+  const split=(a,b)=>{let worst=0,at=-1;for(let i=a+1;i<b;i++){const t=(i-a)/(b-a);
+      const e=Math.max(...[0,1,2].map(k=>Math.abs(P[a][k]+(P[b][k]-P[a][k])*t-P[i][k])));if(e>worst){worst=e;at=i}}
+    if(worst>3){keep.add(at);split(a,at);split(at,b)}};
+  split(0,N);
+  return[...keep].sort((a,b)=>a-b).map(i=>[i/N,d3.rgb(...P[i]).formatHex()])}
 function buildLegend(SC,used,y0){
   if(!ITEMS||!ITEMS.length)return{defs:'',svg:'',h:0};
   if(byRegion()){const ink=inkHex(),fs=FS(),sw=Math.round(fs*.8),g=10,gap=28,maxW=AW-2*MARGIN;
@@ -568,7 +580,7 @@ function buildLegend(SC,used,y0){
     tlabs+=`<text x="${x.toFixed(2)}" y="${(ly+LH+8+fs).toFixed(2)}"${i===0?'':i===nT-1?' text-anchor="end"':' text-anchor="middle"'} font-family="${esc(S.font)}" font-size="${fs}" fill="${ink}">${esc(fmtNum(SC.inv(p)))}</text>`}
   const title=S.legTitle?`<text id="${aiId('Legend title',used)}" x="${AW/2}" y="${(ly-10).toFixed(2)}" text-anchor="middle" font-family="${esc(S.font)}" font-size="${fs}" font-weight="700" fill="${ink}">${esc(S.legTitle)}</text>`:'';
   const svg=G('Legend',title+`<rect id="${aiId('Gradient bar',used)}" x="${lx}" y="${ly}" width="${LW}" height="${LH}" fill="url(#Legend_gradient)"/>`+G('Tick marks',ticks,used)+G('Tick labels',tlabs,used),used);
-  const defs=`<defs><linearGradient id="Legend_gradient" x1="0" y1="0" x2="1" y2="0">${d3.range(21).map(i=>`<stop offset="${i*5}%" stop-color="${SC.f(i/20)}"/>`).join('')}</linearGradient></defs>`;
+  const defs=`<defs><linearGradient id="Legend_gradient" x1="0" y1="0" x2="1" y2="0">${legendStops(SC.f).map(([o,c])=>`<stop offset="${+(o*100).toFixed(2)}%" stop-color="${c}"/>`).join('')}</linearGradient></defs>`;
   return{defs,svg,h:Math.ceil(ly-y0+LH+8+fs)};
 }
 let tplDrawn='';
