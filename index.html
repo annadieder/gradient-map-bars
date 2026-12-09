@@ -21,7 +21,6 @@ button,input,select,textarea{font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 #colPick{flex-direction:column;align-items:stretch;gap:6px}#colPick label{display:flex;justify-content:space-between;align-items:center;gap:8px}#colPick select{flex:1;max-width:190px}
 .stop .rname{font-size:13px;margin-left:4px}
-.stop .pos{width:56px}.stop .pct{font-size:12px;color:var(--mute);margin-left:-3px}
 #customBox{margin-top:8px}.edhd{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;color:var(--mute);min-height:34px}
 label.off{opacity:.4;cursor:not-allowed}label.off input{cursor:not-allowed}
 p.note{font-style:italic;font-weight:300;font-size:12px;color:var(--mute);margin:-4px 0 8px}
@@ -188,14 +187,14 @@ const TEMPLATES={
       pr:{lon:[-67.940,-65.223],lat:[17.912,18.516],box:[1108.69,1061.09,51.48,15.80]}}
 };
 
-const D={data:'',coords:{},grad:'viridis',custom:[[0,'#2b1a5e'],[50,'#c2367a'],[100,'#ffcf5c']],gradEdit:{},rev:false,scale:'linear',
+const D={data:'',coords:{},grad:'viridis',custom:['#2b1a5e','#c2367a','#ffcf5c'],gradEdit:{},rev:false,scale:'linear',
   bg:'light',bgc:'#f3ede4',r:7,ptStroke:'dark',marker:'dot',mRank:false,spread:false,barMode:'scaled',flags:'none',iso:false,mapName:false,mapValue:false,mapFs:20,
   cols:2,sort:'asis',sort2:'asis',shared:true,headers:true,rank:true,showName:true,namePos:'outStart',showValue:true,valuePos:'outEnd',
   barH:26,barGap:12,colGap:60,font:'Arial',fs:20,prefix:'',suffix:'',fmt:'comma',legTitle:'',legTicks:3,rankPos:'left',rankHash:false,mapValCol:'',colorBy:'gradient',regColors:{},valCol:'',labCol:'',sig:''};
 const V='20261207c',NC={cache:'no-store'};
 const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 try{['gmb3:s','gmb2:s'].forEach(k=>localStorage.removeItem(k))}catch(e){}
-let S=Object.assign({},D,{regColors:{},custom:D.custom.map(x=>[...x]),gradEdit:{}});S.scale='linear';S.font='Arial';if(S.bg==='custom')S.bg='light';
+let S=Object.assign({},D,{regColors:{},custom:[...D.custom],gradEdit:{}});S.scale='linear';S.font='Arial';if(S.bg==='custom')S.bg='light';
 const save=()=>{};
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -415,63 +414,55 @@ async function addLatLong(){
 $('#geoBtn').onclick=addLatLong;
 
 /* ---------- colour ---------- */
-/* Every gradient is a short list of stops: [position 0–100, colour]. The map, the bars and the exported legend all
-   blend in a straight line between the same stops, so the SVG gradient matches the map exactly and stays easy to edit.
-   The built-in ones keep only the stops needed to stay within about 3% of the original scale. */
-const GRAD_ROWS=[[
-  {id:'viridis',name:'Viridis',stops:[[0,'#440154'],[12,'#472a7a'],[23,'#3e4c8a'],[49,'#218e8d'],[60,'#22a884'],[75,'#60ca60'],[94,'#d8e219'],[100,'#fde725']]},
-  {id:'plasma',name:'Plasma',stops:[[0,'#0d0887'],[12,'#4b03a1'],[25,'#8004a8'],[54,'#d5536f'],[79,'#fca338'],[100,'#f0f921']]},
-  {id:'YlOrRd',name:'Yellow–red',stops:[[0,'#ffffcc'],[30,'#fec965'],[48,'#fd923f'],[63,'#f84e2a'],[82,'#ce0d21'],[100,'#800026']]},
-  {id:'YlGnBu',name:'Yellow–green–blue',stops:[[0,'#ffffd9'],[12,'#ebf7b9'],[22,'#d0ecb4'],[45,'#59bec0'],[58,'#2b9dc0'],[82,'#23479c'],[100,'#081d58']]},
-  {id:'RdPu',name:'White–pink',stops:[[0,'#fff7f3'],[29,'#fbbabe'],[54,'#ee589e'],[76,'#a90780'],[100,'#49006a']]},
-  {id:'teal',name:'Teal',stops:[[0,'#b4e9eb'],[26,'#52cbd4'],[42,'#30b2be'],[52,'#019faa'],[100,'#003d46']]}
-],[
-  {id:'tealCream',name:'Teal–cream',stops:[[0,'#003f43'],[14,'#05493a'],[44,'#587120'],[65,'#9a8a23'],[79,'#cbaa46'],[100,'#fddeaa']]},
-  {id:'nightLilac',name:'Night–lilac',stops:[[0,'#152626'],[24,'#305271'],[40,'#5c6cac'],[66,'#c694c3'],[100,'#faf6fa']]},
-  {id:'navyPeach',name:'Navy–peach',stops:[[0,'#00335b'],[22,'#045f60'],[48,'#827f3b'],[58,'#b18a3a'],[67,'#dc914e'],[75,'#fc9b72'],[100,'#ffc7e6']]},
-  {id:'berryAqua',name:'Berry–aqua',stops:[[0,'#9b2a66'],[29,'#ae6340'],[53,'#b7a03f'],[64,'#acc45d'],[72,'#95db88'],[84,'#77e8c4'],[90,'#7aeadb'],[100,'#93e8f2']]},
-  {id:'plumMint',name:'Plum–mint',stops:[[0,'#34183a'],[12,'#5f2f49'],[21,'#6e444f'],[54,'#777857'],[70,'#7da363'],[81,'#92cb80'],[91,'#c5efb7'],[100,'#e7f9d8']]},
-  {id:'cool',name:'Cool',stops:[[0,'#6e40aa'],[13,'#5a5cd0'],[26,'#3f7fe1'],[39,'#25a8da'],[57,'#1ad8ae'],[71,'#33f07f'],[83,'#60f760'],[100,'#aff05b']]}
-]];
+/* Every gradient is a short list of colours, spread evenly from one end to the other. The map, the bars and the
+   exported legend all blend in a straight line between the same colours, so the SVG gradient matches the map
+   exactly and has one stop per colour. The built-in ones use the fewest evenly spaced colours that stay within
+   about 5% of the original scale. */
+const GRAD_ROWS=[
+[  {id:'viridis',name:'Viridis',colors:['#440154','#482173','#433e85','#38588c','#2d708e','#25858e','#1e9b8a','#2ab07f','#52c569','#86d549','#c2df23','#fde725']},
+  {id:'plasma',name:'Plasma',colors:['#0d0887','#7e03a8','#cc4778','#f89540','#f0f921']},
+  {id:'YlOrRd',name:'Yellow–red',colors:['#ffffcc','#fed676','#fd893c','#e11e20','#800026']},
+  {id:'YlGnBu',name:'Yellow–green–blue',colors:['#ffffd9','#d5eeb3','#73c9bd','#2897bf','#234ea0','#081d58']},
+  {id:'RdPu',name:'White–pink',colors:['#fff7f3','#fcc3c3','#f369a3','#ad0a81','#49006a']},
+  {id:'teal',name:'Teal',colors:['#b4e9eb','#0aa3ae','#003d46']}],
+[  {id:'tealCream',name:'Teal–cream',colors:['#003f43','#165135','#4d6c23','#8a8422','#cdac4b','#fddeaa']},
+  {id:'nightLilac',name:'Night–lilac',colors:['#152626','#2c4b65','#5c6cac','#ae8bbe','#dbbcda','#faf6fa']},
+  {id:'navyPeach',name:'Navy–peach',colors:['#00335b','#024c5e','#13635c','#4f724a','#8b813b','#c78e44','#fc9b72','#feb1ac','#ffc7e6']},
+  {id:'berryAqua',name:'Berry–aqua',colors:['#9b2a66','#a64b50','#b06e40','#b6983f','#a4cc6b','#79e7c1','#93e8f2']},
+  {id:'plumMint',name:'Plum–mint',colors:['#34183a','#6c424e','#736254','#79885c','#90c77d','#e7f9d8']},
+  {id:'cool',name:'Cool',colors:['#6e40aa','#4c6edb','#23abd8','#1ddfa3','#52f667','#aff05b']}]];
 const GDEF=Object.fromEntries(GRAD_ROWS.flat().map(g=>[g.id,g]));
 if(!GDEF[S.grad]&&S.grad!=='custom')S.grad='viridis';
 const hex6=c=>{const x=d3.color(c);return x?x.formatHex():'#888888'};
-const sortStops=a=>[...a].sort((p,q)=>p[0]-q[0]);
-const stopsOf=id=>id==='custom'?S.custom:(S.gradEdit[id]||(GDEF[id]||GDEF.viridis).stops);
+const colorsOf=id=>id==='custom'?S.custom:(S.gradEdit[id]||(GDEF[id]||GDEF.viridis).colors);
+const even=cs=>{cs=cs.map(hex6);if(!cs.length)cs=['#888888'];if(cs.length===1)cs=[cs[0],cs[0]];return cs.map((c,i)=>[i/(cs.length-1)*100,c])};
 /* stops with Flip applied, positions 0–100 */
-const liveStops=()=>{let st=sortStops(stopsOf(S.grad)).map(([o,c])=>[Math.max(0,Math.min(100,+o||0)),hex6(c)]);if(!st.length)st=[[0,'#888888'],[100,'#888888']];
-  if(st.length===1)st=[[0,st[0][1]],[100,st[0][1]]];return S.rev?st.map(([o,c])=>[100-o,c]).reverse():st};
+const liveStops=()=>even(S.rev?[...colorsOf(S.grad)].reverse():colorsOf(S.grad));
 const blend=st=>t=>{const p=Math.max(0,Math.min(1,t))*100;if(p<=st[0][0])return st[0][1];for(let i=1;i<st.length;i++)if(p<=st[i][0]){const[a,ca]=st[i-1],[b,cb]=st[i];return b===a?cb:d3.color(d3.interpolateRgb(ca,cb)((p-a)/(b-a))).formatHex()}return st[st.length-1][1]};
 function interp(){return blend(liveStops())}
-const css=st=>{st=sortStops(st);if(st.length<2)return st.length?st[0][1]:'#888';return`linear-gradient(90deg,${st.map(([o,c])=>`${hex6(c)} ${o}%`).join(',')})`};
+const css=cs=>{const st=even(cs);return`linear-gradient(90deg,${st.map(([o,c])=>`${c} ${+o.toFixed(2)}%`).join(',')})`};
 /* editing a built-in gradient works on a copy, so Reset to default can bring the original back */
-const editable=()=>{if(S.grad==='custom')return S.custom;if(!S.gradEdit[S.grad])S.gradEdit[S.grad]=GDEF[S.grad].stops.map(x=>[...x]);return S.gradEdit[S.grad]};
+const editable=()=>{if(S.grad==='custom')return S.custom;if(!S.gradEdit[S.grad])S.gradEdit[S.grad]=[...GDEF[S.grad].colors];return S.gradEdit[S.grad]};
 function renderGrads(){
-  $('#grads').innerHTML=GRAD_ROWS.map(row=>row.map(g=>`<button data-g="${g.id}" title="${esc(g.name)}${S.gradEdit[g.id]?' (edited)':''}" aria-label="${esc(g.name)}" class="${S.grad===g.id?'on':''}" style="background:${css(stopsOf(g.id))}"></button>`).join('')+'<span></span>'.repeat(6-row.length)).join('');
+  $('#grads').innerHTML=GRAD_ROWS.map(row=>row.map(g=>`<button data-g="${g.id}" title="${esc(g.name)}${S.gradEdit[g.id]?' (edited)':''}" aria-label="${esc(g.name)}" class="${S.grad===g.id?'on':''}" style="background:${css(colorsOf(g.id))}"></button>`).join('')+'<span></span>'.repeat(Math.max(0,6-row.length))).join('');
   $('#cusBtn').classList.toggle('on',S.grad==='custom');$('#cusBtn i').style.background=css(S.custom);
   const pre=S.grad!=='custom';$('#edName').textContent=pre?'Editing '+GDEF[S.grad].name+(S.gradEdit[S.grad]?' (edited)':''):'Editing your custom gradient';
   $('#gradReset').classList.toggle('hide',!(pre&&S.gradEdit[S.grad]));$('#hexPaste').classList.toggle('hide',pre);
-  const st=sortStops(stopsOf(S.grad));
-  $('#stops').innerHTML=st.map(([o,c],i)=>`<div class="stop"><input type="color" value="${hex6(c)}" data-s="${i}" aria-label="Colour ${i+1}"><input type="text" value="${hex6(c)}" data-h="${i}" maxlength="7" spellcheck="false" aria-label="Hex ${i+1}"><input type="number" class="pos" value="${+(+o).toFixed(1)}" min="0" max="100" step="1" data-p="${i}" aria-label="Position of colour ${i+1}, percent"><span class="pct">%</span><button class="x" data-del="${i}" aria-label="Remove colour"${st.length>2?'':' disabled'}>×</button></div>`).join('');
+  const cs=colorsOf(S.grad);
+  $('#stops').innerHTML=cs.map((c,i)=>`<div class="stop"><input type="color" value="${hex6(c)}" data-s="${i}" aria-label="Colour ${i+1}"><input type="text" value="${hex6(c)}" data-h="${i}" maxlength="7" spellcheck="false" aria-label="Hex ${i+1}"><button class="x" data-del="${i}" aria-label="Remove colour"${cs.length>2?'':' disabled'}>×</button></div>`).join('');
 }
-const refreshSwatches=()=>{const b=$(`#grads [data-g="${S.grad}"]`);if(b)b.style.background=css(stopsOf(S.grad));$('#cusBtn i').style.background=css(S.custom)};
+const refreshSwatches=()=>{const b=$(`#grads [data-g="${S.grad}"]`);if(b)b.style.background=css(colorsOf(S.grad));$('#cusBtn i').style.background=css(S.custom);
+  $('#edName').textContent=S.grad!=='custom'?'Editing '+GDEF[S.grad].name+' (edited)':'Editing your custom gradient';$('#gradReset').classList.toggle('hide',S.grad==='custom')};
 $('#grads').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.grad=b.dataset.g;save();renderGrads();render()});
 $('#stops').addEventListener('input',e=>{const t=e.target,row=t.closest('.stop');
-  const set=(i,h)=>{const st=editable(),srt=sortStops(st),target=srt[i];target[1]=h;if(S.grad==='custom')S.custom=srt;else S.gradEdit[S.grad]=srt};
-  if(t.dataset.s!=null){set(+t.dataset.s,t.value);row.querySelector('[data-h]').value=t.value}
-  else if(t.dataset.h!=null){const m=t.value.trim().match(/^#?([0-9a-f]{6}|[0-9a-f]{3})$/i);if(!m)return;let h=m[1];if(h.length===3)h=h.replace(/./g,c=>c+c);h='#'+h.toLowerCase();set(+t.dataset.h,h);row.querySelector('[data-s]').value=h}
+  if(t.dataset.s!=null){editable()[+t.dataset.s]=t.value;row.querySelector('[data-h]').value=t.value}
+  else if(t.dataset.h!=null){const m=t.value.trim().match(/^#?([0-9a-f]{6}|[0-9a-f]{3})$/i);if(!m)return;let h=m[1];if(h.length===3)h=h.replace(/./g,c=>c+c);h='#'+h.toLowerCase();editable()[+t.dataset.h]=h;row.querySelector('[data-s]').value=h}
   else return;save();refreshSwatches();renderSoon()});
-/* positions are applied when you leave the box, then the list re-sorts */
-$('#stops').addEventListener('change',e=>{const t=e.target;if(t.dataset.p==null)return;const srt=sortStops(editable()),v=Math.max(0,Math.min(100,+t.value||0));srt[+t.dataset.p][0]=v;
-  if(S.grad==='custom')S.custom=sortStops(srt);else S.gradEdit[S.grad]=sortStops(srt);save();renderGrads();render()});
 $('#cusBtn').onclick=()=>{S.grad='custom';save();renderGrads();render()};
-$('#stops').addEventListener('click',e=>{const i=e.target.dataset.del;if(i==null)return;const srt=sortStops(editable());srt.splice(+i,1);if(S.grad==='custom')S.custom=srt;else S.gradEdit[S.grad]=srt;save();renderGrads();render()});
-/* a new colour goes in the middle of the widest gap, already the colour the gradient has there */
-$('#addStop').onclick=()=>{const srt=sortStops(editable());let at=1,gap=-1;for(let i=1;i<srt.length;i++)if(srt[i][0]-srt[i-1][0]>gap){gap=srt[i][0]-srt[i-1][0];at=i}
-  const o=srt.length<2?100:Math.round((srt[at-1][0]+srt[at][0])/2),c=srt.length<2?(srt[0]?srt[0][1]:'#888888'):blend(srt.map(([p,x])=>[p,hex6(x)]))(o/100);
-  srt.push([o,c]);if(S.grad==='custom')S.custom=sortStops(srt);else S.gradEdit[S.grad]=sortStops(srt);save();renderGrads();render()};
+$('#stops').addEventListener('click',e=>{const i=e.target.dataset.del;if(i==null)return;editable().splice(+i,1);save();renderGrads();render()});
+$('#addStop').onclick=()=>{const cs=editable();cs.push(cs[cs.length-1]||'#888888');save();renderGrads();render()};
 $('#gradReset').onclick=()=>{delete S.gradEdit[S.grad];save();renderGrads();render()};
-$('#hexPaste').addEventListener('change',e=>{const h=(e.target.value.match(/#?[0-9a-f]{6}\b/gi)||[]).map(x=>'#'+x.replace('#','').toLowerCase());if(h.length>1){S.custom=h.map((c,i)=>[Math.round(i/(h.length-1)*1000)/10,c]);S.grad='custom';save();renderGrads();render();e.target.value=''}});
+$('#hexPaste').addEventListener('change',e=>{const h=(e.target.value.match(/#?[0-9a-f]{6}\b/gi)||[]).map(x=>'#'+x.replace('#','').toLowerCase());if(h.length>1){S.custom=h;S.grad='custom';save();renderGrads();render();e.target.value=''}});
 let rafR=0;const renderSoon=()=>{if(rafR)return;rafR=requestAnimationFrame(()=>{rafR=0;render()})};
 const REGPAL=['#2a9d8f','#e76f51','#4361ee','#f4a261','#9b5de5','#e9c46a','#ef476f','#06aed5','#8ab17d','#b5838d'];
 const byRegion=()=>S.colorBy==='region'&&REGIONS.length>0;
@@ -826,7 +817,7 @@ dataEl.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)
 $('#applyBtn').onclick=()=>{setData(dataEl.value);dirty();say('Data updated')};
 $('#csvIn').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(setData);e.target.value=''};
 $('#sampleBtn').onclick=()=>{S.sig='';setData(SAMPLE)};
-$('#resetAll').onclick=()=>{S=Object.assign({},D,{data:S.data,coords:S.coords,regColors:{},custom:D.custom.map(x=>[...x]),gradEdit:{}});renderRegs.sig=null;save();syncControls();renderGrads();readData();render()};
+$('#resetAll').onclick=()=>{S=Object.assign({},D,{data:S.data,coords:S.coords,regColors:{},custom:[...D.custom],gradEdit:{}});renderRegs.sig=null;save();syncControls();renderGrads();readData();render()};
 
 /* ---------- export ---------- */
 
