@@ -105,9 +105,9 @@ textarea{width:100%;height:110px;border:1px solid var(--line);border-radius:6px;
   <h2>Labels</h2>
   <div class="row"><label><input type="checkbox" data-k="showName"> Name</label><select data-k="namePos" aria-label="Name position"><option value="outStart">Before bar</option><option value="inStart">Inside start</option><option value="inEnd">Inside end</option><option value="outEnd">After bar</option></select></div>
   <div class="row"><label><input type="checkbox" data-k="showValue"> Value</label><select data-k="valuePos" aria-label="Value position"><option value="outStart">Before bar</option><option value="inStart">Inside start</option><option value="inEnd">Inside end</option><option value="outEnd">After bar</option></select></div>
-  <div class="row" id="avRank"><label><input type="checkbox" data-k="rank"> Rank</label><select data-k="rankPos" aria-label="Rank position"><option value="left">Left of name</option><option value="right">Right of name</option></select></div>
+  <div class="row" id="avRank"><label><input type="checkbox" data-k="rank"> Rank</label><select data-k="rankPos" aria-label="Rank position"><option value="left">Left of name</option><option value="right">Right of name</option></select><label><input type="checkbox" data-k="rankHash"> Add # before rank</label></div>
   <div class="row" id="avHeaders"><label><input type="checkbox" data-k="headers"> Column titles</label></div>
-  <div class="row" id="avMapLab"><span class="sub">Map</span><label><input type="checkbox" data-k="mapName"> Name</label><label><input type="checkbox" data-k="mapValue"> Value</label><label>Size <input type="number" data-k="mapFs" step="1" min="6"></label></div>
+  <div class="row" id="avMapLab"><span class="sub">Map</span><label><input type="checkbox" data-k="mapName"> Name</label><label><input type="checkbox" data-k="mapValue"> Value</label><select data-k="mapValCol" id="mapValSel" aria-label="Value shown on the map"></select><label>Size <input type="number" data-k="mapFs" step="1" min="6"></label></div>
   <div class="row"><span class="sub">Text</span><label>Size <input type="number" data-k="fs" step="1" min="6"></label></div>
   <div class="row"><span class="sub">Legend</span><input type="text" data-k="legTitle" style="flex:1" aria-label="Legend title"><label id="avStops">Stops <input type="number" data-k="legTicks" min="2" max="11" step="1" style="width:56px"></label></div>
 
@@ -185,7 +185,7 @@ const TEMPLATES={
 const D={data:'',coords:{},grad:'viridis',custom:['#2b1a5e','#c2367a','#ffcf5c'],rev:false,scale:'linear',
   bg:'light',bgc:'#f3ede4',r:7,ptStroke:'dark',marker:'dot',mRank:false,spread:false,barMode:'scaled',flags:'none',iso:false,mapName:false,mapValue:false,mapFs:20,
   cols:2,sort:'asis',sort2:'asis',shared:true,headers:true,rank:true,showName:true,namePos:'outStart',showValue:true,valuePos:'outEnd',
-  barH:26,barGap:12,colGap:60,font:'Arial',fs:20,prefix:'',suffix:'',fmt:'comma',legTitle:'',legTicks:3,rankPos:'left',colorBy:'gradient',regColors:{},valCol:'',labCol:'',sig:''};
+  barH:26,barGap:12,colGap:60,font:'Arial',fs:20,prefix:'',suffix:'',fmt:'comma',legTitle:'',legTicks:3,rankPos:'left',rankHash:false,mapValCol:'',colorBy:'gradient',regColors:{},valCol:'',labCol:'',sig:''};
 const V='20261207c',NC={cache:'no-store'};
 const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 try{['gmb3:s','gmb2:s'].forEach(k=>localStorage.removeItem(k))}catch(e){}
@@ -260,7 +260,7 @@ function readData(){
   const sig=GROUPS.map(g=>g.headers.join('|')).join('||');
   if(sig!==S.sig){S.sig=sig;{const g=GROUPS[0],r=ROLES[0];S.valCol=g&&r.value>=0?g.headers[r.value]:'';S.labCol=g?(r.label>=0?g.headers[r.label]:S.valCol):''}
     S.legTitle=GROUPS[0]&&ROLES[0].value>=0?GROUPS[0].headers[ROLES[0].value]:'';
-    S.cols=GROUPS.length>=2?2:1}
+    S.cols=GROUPS.length>=2?2:1;S.mapValCol=''}
   fillColPick();const AUTOL=ROLES.map(r=>r.label);
   GROUPS.forEach((g,i)=>{const r=ROLES[i];
     const col=h=>{if(!h||!GROUPS[0])return -1;let c=g.headers.indexOf(h);if(c<0){const c0=GROUPS[0].headers.indexOf(h);if(c0>=0&&c0<g.headers.length)c=c0}return c};
@@ -273,7 +273,7 @@ function readData(){
   ITEMS=[];HASLL=false;
   GROUPS.forEach((g,gi)=>{const r=ROLES[gi];g.body.forEach(row=>{
     const name=(row[r.name]||'').trim(),v=num(row[r.value]);if(!name||isNaN(v))return;
-    const it={gi,name,value:v,rank:r.rank>=0?String(row[r.rank]||'').replace(/^#/,'').trim():'',label:r.label>=0?row[r.label]:'',region:r.region>=0?String(row[r.region]||'').trim():'',country:r.country>=0?row[r.country]:'',state:r.state>=0?String(row[r.state]||'').trim():'',lat:NaN,lon:NaN};
+    const it={gi,name,value:v,rank:r.rank>=0?String(row[r.rank]||'').replace(/^#/,'').trim():'',label:r.label>=0?row[r.label]:'',region:r.region>=0?String(row[r.region]||'').trim():'',country:r.country>=0?row[r.country]:'',state:r.state>=0?String(row[r.state]||'').trim():'',row,lat:NaN,lon:NaN};
     if(r.lat>=0&&r.lon>=0){const a=num(row[r.lat]),b=num(row[r.lon]);if(!isNaN(a)&&!isNaN(b)){it.lat=a;it.lon=b;HASLL=true}}
     {const c=S.coords[gkey(it)];if(c){if(isNaN(it.lat)){it.lat=c[0];it.lon=c[1]}if(c[2])it.cc=c[2]}}
     if(!it.country&&!it.cc&&IDX){const g=geocode(name,'');if(g)it.cc=g[2]}
@@ -292,6 +292,7 @@ function fillColPick(){
   const o=h=>`<option value="${esc(h)}">${esc(h)}</option>`;
   $('#valColSel').innerHTML=numc.map(o).join('');
   $('#labColSel').innerHTML=g.headers.filter(Boolean).map(o).join('');
+  $('#mapValSel').innerHTML='<option value="">Same as bars</option>'+g.headers.map((h,c)=>h&&c!==r.name?(c===r.rank?`<option value="${esc(h)}">Rank (${esc(h)})</option>`:o(h)):'').join('');
 }
 function dataStatus(){const st=$('#dataSt');if(!st)return;st.className='st good';if(!ITEMS.length){const g=GROUPS[0],r=ROLES[0];st.className='st bad';st.textContent=!S.data.trim()?'':!g||!g.body.length?'No rows found under the header row':r.value<0?'No number column found':r.name<0?'No column of place names found':'No rows with both a name and a number';return}
   st.textContent=`✓ ${ITEMS.length} rows${GROUPS.length>1?` in ${GROUPS.length} tables`:''}${HASRANK?' · rank column found':''}`;}
@@ -359,6 +360,11 @@ function colorScale(){
 const fmtNum=v=>{let s;if(S.fmt==='short'){const a=Math.abs(v);s=a>=1e9?(v/1e9).toFixed(1)+'B':a>=1e6?(v/1e6).toFixed(1)+'M':a>=1e3?(v/1e3).toFixed(1)+'K':d3.format(',')(Math.round(v))}else if(S.fmt==='raw')s=String(+v.toFixed(2));else s=d3.format(',')(Math.round(v*100)/100);return S.prefix+s+S.suffix};
 const fmtExact=(v,gi)=>{const f=GFMT[gi]||{p:S.prefix,s:S.suffix};return f.p+d3.format(',')(Math.round(v*100)/100)+f.s};
 const valText=it=>it.label||fmtExact(it.value,it.gi);
+const rk=it=>it.rank?(S.rankHash?'#':'')+it.rank:'';
+/* the value written on the map: same as the bars, or any column the user picks (rank gets the # option) */
+const mapText=it=>{const h=S.mapValCol;if(!h||!it.row)return valText(it);const g=GROUPS[it.gi],r=ROLES[it.gi];if(!g)return valText(it);
+  let c=g.headers.indexOf(h);if(c<0){const c0=GROUPS[0].headers.indexOf(h);if(c0>=0&&c0<g.headers.length)c=c0}if(c<0)return valText(it);
+  if(c===r.rank)return rk(it);if(c===r.value&&!it.label)return valText(it);return String(it.row[c]??'').trim()};
 
 /* ---------- map template (world or US, picked from the data) ---------- */
 const PROJ={robinson:()=>d3.geoRobinson(),equalEarth:()=>d3.geoEqualEarth(),naturalEarth:()=>d3.geoNaturalEarth1(),winkel:()=>d3.geoWinkel3(),miller:()=>d3.geoMiller(),mercator:()=>d3.geoMercator(),equirect:()=>d3.geoEquirectangular(),albersUsa:()=>d3.geoAlbersUsa()};
@@ -482,13 +488,13 @@ function buildPoints(T,SC,used){
     const id=aiId(it.name,used);
     const tipA=` data-name="${esc(it.name)}" data-value="${esc(valText(it))}"${it.country||it.region?` data-extra="${esc(it.country||it.region)}"`:''}`;
     marks+=pin?`<path id="${id}"${tipA} d="${pinPath(bx,by,R)}" fill="${c}"${stA}/>`:`<circle id="${id}"${tipA} cx="${bx.toFixed(2)}" cy="${by.toFixed(2)}" r="${R}" fill="${c}"${stA}/>`;
-    if(HASRANK&&S.mRank&&it.rank){const rf=Math.max(6,Math.round(R*(it.rank.length>1?.95:1.15))),t=it.rank,lb=c=>c==='1'?.10:.04,rb=c=>c==='1'?.17:.04,adv=tw(t,rf,true)/rf,
+    if(HASRANK&&S.mRank&&it.rank){const t=rk(it),rf=Math.max(6,Math.round(R*(t.length>1?.95:1.15))),lb=c=>c==='1'?.10:.04,rb=c=>c==='1'?.17:.04,adv=tw(t,rf,true)/rf,
       ox=(adv/2-(lb(t[0])+adv-rb(t[t.length-1]))/2)*rf;/* shift so the ink, not the advance box, is centred; digits' cap height is .716em */
-      ranks+=`<text x="${(bx+ox).toFixed(2)}" y="${(cy+rf*.358).toFixed(2)}" text-anchor="middle" font-family="${esc(S.font)}" font-size="${rf}" font-weight="700" fill="${onColor(c)}">${esc(it.rank)}</text>`}
-    const ly=cy+fs*.35,lw=(S.mapName?tw(it.name,fs):0)+(S.mapName&&S.mapValue?6:0)+(S.mapValue?tw(valText(it),fs):0),left=bx+R+5+lw>AW-4;
+      ranks+=`<text x="${(bx+ox).toFixed(2)}" y="${(cy+rf*.358).toFixed(2)}" text-anchor="middle" font-family="${esc(S.font)}" font-size="${rf}" font-weight="700" fill="${onColor(c)}">${esc(t)}</text>`}
+    const ly=cy+fs*.35,lw=(S.mapName?tw(it.name,fs):0)+(S.mapName&&S.mapValue?6:0)+(S.mapValue?tw(mapText(it),fs):0),left=bx+R+5+lw>AW-4;
     let lx=left?bx-R-5-lw:bx+R+5;
     if(S.mapName){names+=TX(lx,ly,it.name,{fs,fill:ink});lx+=tw(it.name,fs)+6}
-    if(S.mapValue)vals+=TX(lx,ly,valText(it),{fs,fill:ink});
+    if(S.mapValue)vals+=TX(lx,ly,mapText(it),{fs,fill:ink});
   });
   return G('Leader lines',leaders,used)+G(pin?'Pins':'Points',marks,used)+G('Marker ranks',ranks,used)+G('Map labels',G('Place names',names,used)+G('Values',vals,used),used);
 }
@@ -504,26 +510,26 @@ function buildBars(width,SC,used,y0){
   const M=MARGIN;width-=2*M;
   const colW=(width-(+S.colGap)*(nCols-1))/nCols,gMin=Math.min(0,d3.min(ITEMS,i=>i.value)||0),gMax=Math.max(0,d3.max(ITEMS,i=>i.value)||0)||(gMin<0?0:1),DIV=gMin<0&&S.barMode!=='equal';
   const RP=()=>{const r=S.rankPos==='right',nb=!S.showName||S.namePos==='outStart';return nb?(r?'col':'edge'):(r?'afterName':'beforeName')};
-  const parts=it=>{const s={outStart:[],inStart:[],inEnd:[],outEnd:[]},rp=RP(),rk=HASRANK&&S.rank&&it.rank&&rp!=='edge'&&rp!=='col'?['r',it.rank]:null;
-    if(rk&&rp!=='beforeName'&&rp!=='afterName')s[rp].push(rk);
+  const parts=it=>{const s={outStart:[],inStart:[],inEnd:[],outEnd:[]},rp=RP(),rkP=HASRANK&&S.rank&&it.rank&&rp!=='edge'&&rp!=='col'?['r',rk(it)]:null;
+    if(rkP&&rp!=='beforeName'&&rp!=='afterName')s[rp].push(rkP);
     if(S.showName){const c=isoOn()?countryOf(it):null,n=c&&c.iso?['n',it.name+', '+c.iso,it.name,c.iso]:['n',it.name];
-      if(rk&&rp==='beforeName')s[S.namePos].push(rk);s[S.namePos].push(n);if(rk&&rp==='afterName')s[S.namePos].push(rk)}
+      if(rkP&&rp==='beforeName')s[S.namePos].push(rkP);s[S.namePos].push(n);if(rkP&&rp==='afterName')s[S.namePos].push(rkP)}
     if(S.showValue)s[S.valuePos].push(['v',valText(it)]);return s};
   const wOf=list=>list.reduce((a,[,t])=>a+tw(t,fs),0)+gap*Math.max(0,list.length-1);
   const rowH=+S.barH+(+S.barGap),headH=S.headers&&titles.some(Boolean)?Math.round(fs*2):0;
   let out='';
   cols.forEach((col,ci)=>{
-    const RH=(()=>{const gi=byG.length>=2&&nCols===2?Math.min(ci,GROUPS.length-1):0;return headH&&ROLES[gi]&&ROLES[gi].rank>=0?tw(GROUPS[gi].headers[ROLES[gi].rank],fs+2):0})(),showR=HASRANK&&S.rank&&RP()==='edge',x0=M+ci*(colW+(+S.colGap)),rankW=showR?Math.max(RH,...col.map(i=>tw(i.rank,fs)))+12:0;
+    const RH=(()=>{const gi=byG.length>=2&&nCols===2?Math.min(ci,GROUPS.length-1):0;return headH&&ROLES[gi]&&ROLES[gi].rank>=0?tw(GROUPS[gi].headers[ROLES[gi].rank],fs+2):0})(),showR=HASRANK&&S.rank&&RP()==='edge',x0=M+ci*(colW+(+S.colGap)),rankW=showR?Math.max(RH,...col.map(i=>tw(rk(i),fs)))+12:0;
     const leftW=Math.max(headH&&titles[ci]&&S.showName&&S.namePos==='outStart'?tw(titles[ci],fs+2)+gap+(showR?gap:0):0,...col.map(it=>{const l=parts(it).outStart;return l.length?wOf(l)+gap:0}));
     const rightW=Math.max(0,...col.map(it=>{const l=parts(it).outEnd;return l.length?wOf(l)+gap:0}));
-    const rankRW=HASRANK&&S.rank&&RP()==='col'?Math.max(RH,...col.map(i=>tw(i.rank,fs)))+gap:0,fk=effFlags(),fh=+S.barH,fl=fk==='none'?[]:col.map(flagOf),flagArea=fk==='none'?0:Math.max(fh*(fk==='circle'?1:1.686),...fl.map(f=>f&&f!=='loading'?flagW(f,fk,fh):0))+gap;
+    const rankRW=HASRANK&&S.rank&&RP()==='col'?Math.max(RH,...col.map(i=>tw(rk(i),fs)))+gap:0,fk=effFlags(),fh=+S.barH,fl=fk==='none'?[]:col.map(flagOf),flagArea=fk==='none'?0:Math.max(fh*(fk==='circle'?1:1.686),...fl.map(f=>f&&f!=='loading'?flagW(f,fk,fh):0))+gap;
     const maxLen=Math.max(40,colW-rankW-leftW-rightW-flagArea-rankRW),negW=DIV?Math.max(0,...col.filter(it=>it.value<0).map(it=>{const l=parts(it).outEnd;return l.length?wOf(l)+gap:0})):0;
     let bars='',ranks='',names='',vals='',flags='';
     col.forEach((it,i)=>{
       const bx=x0+rankW+leftW+flagArea+rankRW,neg=DIV&&it.value<0,span=gMax-gMin,plen=maxLen-negW,len=S.barMode==='equal'?maxLen:DIV?Math.abs(it.value)/span*plen:Math.max(0,it.value/gMax*maxLen),
         zx=bx+(DIV?negW+(-gMin)/span*plen:0),rx=neg?zx-len:zx,y=y0+headH+i*rowH,c=colorOf(it,SC),base=y+S.barH/2+fs*.35,p=parts(it);
       bars+=`<rect id="${aiId(it.name,used)}" x="${rx.toFixed(2)}" y="${y.toFixed(2)}" width="${len.toFixed(2)}" height="${+S.barH}" fill="${c}"/>`;
-      if(showR&&it.rank)ranks+=TX(x0+rankW-12,base,it.rank,{fs,fill:ink,end:true,op:.7});if(rankRW&&it.rank)ranks+=TX(bx-gap,base,it.rank,{fs,fill:ink,end:true,op:.7});
+      if(showR&&it.rank)ranks+=TX(x0+rankW-12,base,rk(it),{fs,fill:ink,end:true,op:.7});if(rankRW&&it.rank)ranks+=TX(bx-gap,base,rk(it),{fs,fill:ink,end:true,op:.7});
       const f=fl[i];if(f&&f!=='loading'){const w=flagW(f,fk,fh);flags+=flagSvg(f,fk,bx-rankRW-gap-w,y,fh,used)}
       const put=(k,x,t,end,fill,nm,iso)=>{const tt=TX(x,base,t,{fs,fill,end,raw:iso?`${esc(nm)}<tspan>, ${esc(iso)}</tspan>`:''});if(k==='n')names+=tt;else if(k==='r')ranks+=TX(x,base,t,{fs,fill,end,op:.7});else vals+=tt};
       let after=[...p.outEnd];
@@ -589,12 +595,12 @@ function dcInset(T,used){const it=ITEMS.find(i=>AREAMAP[i.name]==='dc');if(!it)r
   const shape=`<path id="${aiId('DC shape',used)}" d="${el.getAttribute('d')}" fill="${colorOf(it,SC)}" stroke="${bg}" stroke-width="${(1/k).toFixed(3)}" transform="translate(${sx.toFixed(2)} ${sy.toFixed(2)}) scale(${k.toFixed(4)}) translate(${-(b.x+b.width/2)} ${-(b.y+b.height/2)})"/>`;
   let lab='';const top=sy-b.height*k/2-8,bot=sy+b.height*k/2+fs+4;
   if(S.mapName)lab+=TX(cx,top,'DC',{fs,fill:ink,mid:true});
-  if(S.mapValue)lab+=`<text x="${cx}" y="${(S.mapName?bot:top).toFixed(2)}" text-anchor="middle" font-family="${esc(S.font)}" font-size="${fs}" font-weight="700" fill="${ink}">${esc(valText(it))}</text>`;
+  if(S.mapValue)lab+=`<text x="${cx}" y="${(S.mapName?bot:top).toFixed(2)}" text-anchor="middle" font-family="${esc(S.font)}" font-size="${fs}" font-weight="700" fill="${ink}">${esc(mapText(it))}</text>`;
   return G('DC inset',`<polygon id="${aiId('Inset pointer',used)}" points="${[p,t1,[cx,cy],t2].map(q=>q[0].toFixed(2)+','+q[1].toFixed(2)).join(' ')}" fill="${ink}" fill-opacity=".08"/>`+
     `<circle id="${aiId('Inset circle',used)}" cx="${cx}" cy="${cy}" r="${r}" fill="${bg}" stroke="${ink}" stroke-width="1.5"/>`+shape+G('DC labels',lab,used),used)}
 const US_OUT=new Set(['massachusetts','florida','alaska','hawaii','new_hampshire','vermont','rhode_island','connecticut','new_jersey','delaware','maryland']);
 function usLabels(T,used){const fs=MFS(),SC=colorScale();let out='';
-  ITEMS.forEach(it=>{const id=AREAMAP[it.name];if(!id||id==='dc')return;const L=US_LBL[id]||[...(areaCentre(T,id)||[0,0]),2],[x,y,m]=L,code=ST_CODE[id]||it.name,val=S.mapValue?esc(valText(it)):'',ink=US_OUT.has(id)?inkHex():onColor(colorOf(it,SC));
+  ITEMS.forEach(it=>{const id=AREAMAP[it.name];if(!id||id==='dc')return;const L=US_LBL[id]||[...(areaCentre(T,id)||[0,0]),2],[x,y,m]=L,code=ST_CODE[id]||it.name,val=S.mapValue?esc(mapText(it)):'',ink=US_OUT.has(id)?inkHex():onColor(colorOf(it,SC));
     let t='';if(S.mapName&&S.mapValue&&m===2)t=TX(x,y-fs*.1,code,{fs,fill:ink,mid:true})+`<text x="${x}" y="${(y+fs*.95).toFixed(2)}" text-anchor="middle" font-family="${esc(S.font)}" font-size="${fs}" font-weight="700" fill="${ink}">${val}</text>`;
     else{const parts=[];if(S.mapName)parts.push(esc(code));if(S.mapValue)parts.push(`<tspan font-weight="700">${val}</tspan>`);t=`<text x="${x}" y="${(y+fs*.35).toFixed(2)}" text-anchor="middle" font-family="${esc(S.font)}" font-size="${fs}" fill="${ink}">${parts.join(' ')}</text>`}
     out+=G(code,t,used)});
@@ -610,7 +616,7 @@ function areaLabels(T,used){HIDLAB=[];if(AREA==='us')return(S.mapName||S.mapValu
   const inEl=(el,x,y)=>{try{return el.isPointInFill(new DOMPoint(x/T.s+T.cx,y/T.s+T.cy))}catch(e){return false}};
   const pts=b=>{const mx=(b[0]+b[2])/2,my=(b[1]+b[3])/2;return[[b[0],b[1]],[b[2],b[1]],[b[0],b[3]],[b[2],b[3]],[mx,b[1]],[mx,b[3]],[b[0],my],[b[2],my],[mx,my]]};
   const hit=b=>placed.some(p=>b[0]<p[2]&&b[2]>p[0]&&b[1]<p[3]&&b[3]>p[1]);
-  list.forEach(({it,c})=>{const co=countryOf(it),code=(co&&A3[co.name])||it.name,val=S.mapValue?valText(it):'',col=colorOf(it,SC);
+  list.forEach(({it,c})=>{const co=countryOf(it),code=(co&&A3[co.name])||it.name,val=S.mapValue?mapText(it):'',col=colorOf(it,SC);
     const el=document.querySelector('#tplLayer [id="'+CSS.escape(AREAMAP[it.name])+'"]');
     const w=Math.max(S.mapName?tw(code,fs):0,S.mapValue?tw(val,fs)*1.05:0)+4,h=(two?fs*2.1:fs*1.1)+4,boxAt=(x,y)=>[x-w/2,y-h/2,x+w/2,y+h/2];
     let pos=null,inside=false;
