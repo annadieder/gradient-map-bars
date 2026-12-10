@@ -752,7 +752,7 @@ function pinPath(x,y,R){const H=R*2.6,d=H-R,c=R/d,sn=Math.sqrt(1-c*c),lx=x-R*sn,
    Illustrator clipping mask. */
 let INSET_MSG='',OFFMAP=[];
 const INSET={c0:[597,122.5],r0:80,c1:[552,139],r1:131}; // zoomed area and inset circle, in world-map artboard units
-const insetOK=()=>hasPoints()&&whichMap()==='world';
+const insetOK=()=>ITEMS.length>0&&whichMap()==='world'&&(hasPoints()||AREA==='world');
 function buildPoints(T,SC,used){
   OFFMAP=[];if(AREA)return areaLabels(T,used);
   const all=[],R=+S.r||7;
@@ -764,13 +764,16 @@ function buildPoints(T,SC,used){
   const main=all.filter(n=>!inZ(n)),ins=all.filter(inZ).map(n=>({it:n.it,x:I.c1[0]+(n.x-I.c0[0])*k,y:I.c1[1]+(n.y-I.c0[1])*k}));
   const under=main.filter(n=>Math.hypot(n.x-I.c1[0],n.y-I.c1[1])<I.r1+R).map(n=>n.it.name);
   INSET_MSG=[!ins.length?'No places in the zoomed area':'',under.length?'Hidden under the inset: '+under.join(', '):''].filter(Boolean).join(' · ');
-  /* the zoomed basemap: same artwork, line widths divided by the zoom, ids made unique */
+  return pointLayers(main,AW,used,'',SC)+insetGroup(T,SC,used,pointLayers(ins,I.c1[0]+I.r1,used,'Inset ',SC))}
+/* the inset itself: background, zoomed basemap (line widths divided by the zoom, ids made unique) and the given
+   markers or labels, clipped by the circle; plus the circle's outline */
+function insetGroup(T,SC,used,marks){
+  const I=INSET,k=I.r1/I.r0,f=v=>+v.toFixed(3),ink=inkHex(),bg=bgHex();
   const t=baseText(T,SC).replace(/stroke-width="([\d.]+)"/g,(m,v)=>`stroke-width="${+(v/k).toFixed(4)}"`).replace(/\sid="([^"]+)"/g,(m,id)=>` id="${aiId(id+' inset',used)}"`);
   const map=`<g id="${aiId('Inset basemap',used)}" transform="matrix(${f(k)} 0 0 ${f(k)} ${f(I.c1[0]-I.c0[0]*k)} ${f(I.c1[1]-I.c0[1]*k)})"><g transform="scale(${+T.s.toFixed(6)}) translate(${-T.cx},${-T.cy})">${t}</g></g>`;
   const clipId=aiId('Europe inset mask',used),circ=`cx="${I.c1[0]}" cy="${I.c1[1]}" r="${I.r1}"`;
-  const inner=`<circle id="${aiId('Inset background',used)}" ${circ} fill="${bg}"/>`+map+pointLayers(ins,I.c1[0]+I.r1,used,'Inset ',SC);
-  return pointLayers(main,AW,used,'',SC)+
-    G('Europe inset',`<defs><clipPath id="${clipId}"><circle ${circ}/></clipPath></defs>`+G('Inset contents',inner,used,` clip-path="url(#${clipId})"`)+
+  const inner=`<circle id="${aiId('Inset background',used)}" ${circ} fill="${bg}"/>`+map+marks;
+  return G('Europe inset',`<defs><clipPath id="${clipId}"><circle ${circ}/></clipPath></defs>`+G('Inset contents',inner,used,` clip-path="url(#${clipId})"`)+
       `<circle id="${aiId('Inset frame',used)}" ${circ} fill="none" stroke="${ink}" stroke-width="1"/>`,used)}
 /* markers, leader lines, ranks and labels for one set of places; xMax is the right edge labels must stay inside */
 function pointLayers(list,xMax,used,pre,SC){
@@ -918,11 +921,20 @@ function usLabels(T,used){const fs=MFS(),SC=colorScale();let out='';
     out+=G(code,t,used)});
   return G('Map labels',out,used)}
 let HIDLAB=[];
-function areaLabels(T,used){HIDLAB=[];if(AREA==='us')return(S.mapName||S.mapValue?usLabels(T,used):'')+dcInset(T,used);
-  if(AREA==='na')return placeLabels(T,used)+dcInset(T,used);
-  return placeLabels(T,used)}
-function placeLabels(T,used){
-  if(!S.mapName&&!S.mapValue)return'';const ink=inkHex(),bg=bgHex(),fs=MFS(),SC=colorScale(),two=S.mapName&&S.mapValue,placed=[];let out='';
+function areaLabels(T,used){HIDLAB=[];INSET_MSG='';if(AREA==='us')return(S.mapName||S.mapValue?usLabels(T,used):'')+dcInset(T,used);
+  if(AREA==='na')return placeLabels(T,used).main+dcInset(T,used);
+  /* country data on the world map with the Europe inset: the zoomed countries are labelled inside the inset */
+  if(AREA==='world'&&S.euInset&&insetOK()){const L=placeLabels(T,used,INSET);return L.main+insetGroup(T,colorScale(),used,L.inset)}
+  return placeLabels(T,used).main}
+/* labels inside (or next to) each shape. With I (the Europe inset), shapes centred in the zoomed circle are labelled in
+   the inset at the normal text size, and no other label may sit on the inset. */
+function placeLabels(T,used,I){
+  if(!S.mapName&&!S.mapValue)return{main:'',inset:''};const ink=inkHex(),bg=bgHex(),fs=MFS(),SC=colorScale(),two=S.mapName&&S.mapValue,placedM=[],placedI=[];let out='',outI='';
+  const K=I?I.r1/I.r0:1,zoomed=c=>!!I&&Math.hypot(c[0]-I.c0[0],c[1]-I.c0[1])<=I.r0;
+  const toF=(z,x,y)=>z?[I.c1[0]+(x-I.c0[0])*K,I.c1[1]+(y-I.c0[1])*K]:[x,y];
+  const fbox=(z,b)=>{const a=toF(z,b[0],b[1]),c=toF(z,b[2],b[3]);return[a[0],a[1],c[0],c[1]]};
+  const offInset=b=>{if(!I)return true;const dx=Math.max(b[0]-I.c1[0],0,I.c1[0]-b[2]),dy=Math.max(b[1]-I.c1[1],0,I.c1[1]-b[3]);return Math.hypot(dx,dy)>I.r1+3};
+  const inInset=b=>[[b[0],b[1]],[b[2],b[1]],[b[0],b[3]],[b[2],b[3]]].every(([x,y])=>Math.hypot(x-I.c1[0],y-I.c1[1])<I.r1-3);
   const A3=FIDX?Object.fromEntries(Object.entries(FIDX.iso3).map(([a,n])=>[n,a])):{};
   /* biggest countries first; a label that would collide with one already placed is left out */
   const list=ITEMS.map(it=>{const id=AREAMAP[it.name],c=id&&!(AREA==='na'&&id==='dc')&&areaCentre(T,id);return c?{it,c}:null}).filter(Boolean).sort((a,b)=>b.c[2]*b.c[3]-a.c[2]*a.c[3]);
@@ -930,14 +942,15 @@ function placeLabels(T,used){
   const els=list.map(({it})=>document.querySelector('#tplLayer [id="'+CSS.escape(AREAMAP[it.name])+'"]')).filter(Boolean);
   const inEl=(el,x,y)=>{try{return el.isPointInFill(new DOMPoint(x/T.s+T.cx,y/T.s+T.cy))}catch(e){return false}};
   const pts=b=>{const mx=(b[0]+b[2])/2,my=(b[1]+b[3])/2;return[[b[0],b[1]],[b[2],b[1]],[b[0],b[3]],[b[2],b[3]],[mx,b[1]],[mx,b[3]],[b[0],my],[b[2],my],[mx,my]]};
-  const hit=b=>placed.some(p=>b[0]<p[2]&&b[2]>p[0]&&b[1]<p[3]&&b[3]>p[1]);
+  let Z=false;const hit=b=>{const f=fbox(Z,b);return(Z?placedI:placedM).some(p=>f[0]<p[2]&&f[2]>p[0]&&f[1]<p[3]&&f[3]>p[1])||(Z?!inInset(f):!offInset(f))};
   const NA_CODE=Object.fromEntries([...Object.entries(US_ST),...Object.entries(CA_PR)].map(([c,id])=>[id,c])),CAIDS=new Set(Object.values(CA_PR));
   list.forEach(({it,c})=>{const id=AREAMAP[it.name],co=countryOf(it),val=S.mapValue?mapText(it):'',col=colorOf(it,SC);
     const code=AREA==='na'?(NA_CODE[id]||it.name):(co&&A3[co.name])||it.name;
     /* Europe and Canadian provinces: the full name if it fits inside, else the short code (as in the reference maps) */
     const texts=AREA==='europe'||(AREA==='na'&&CAIDS.has(id))?[it.name,code]:[code];
     const el=document.querySelector('#tplLayer [id="'+CSS.escape(id)+'"]');
-    let code_=code,w=0,h=(two?fs*2.1:fs*1.1)+4;const size=s=>{w=Math.max(S.mapName?tw(s,fs):0,S.mapValue?tw(val,fs)*1.05:0)+4},boxAt=(x,y)=>[x-w/2,y-h/2,x+w/2,y+h/2];
+    Z=zoomed(c);/* in the inset the map is K times bigger, so in map units the label box is K times smaller */
+    let code_=code,w=0,h=((two?fs*2.1:fs*1.1)+4)/(Z?K:1);const size=s=>{w=(Math.max(S.mapName?tw(s,fs):0,S.mapValue?tw(val,fs)*1.05:0)+4)/(Z?K:1)},boxAt=(x,y)=>[x-w/2,y-h/2,x+w/2,y+h/2];
     let pos=null,inside=false;
     /* 1. somewhere fully inside the shape, as close to its middle as possible */
     if(el){const cand=[];for(let a=-4;a<=4;a++)for(let b=-4;b<=4;b++)cand.push([c[0]+a*c[2]/10,c[1]+b*c[3]/10]);cand.sort((p,q)=>Math.hypot(p[0]-c[0],p[1]-c[1])-Math.hypot(q[0]-c[0],q[1]-c[1]));
@@ -945,12 +958,12 @@ function placeLabels(T,used){
     /* 2. otherwise just outside it, off any coloured shape, in its own colour */
     if(!pos){code_=texts[texts.length-1];size(code_);const gx=c[2]/2+w/2+6,gy=c[3]/2+h/2+4;
       for(const [x,y] of [[c[0],c[1]+gy],[c[0],c[1]-gy],[c[0]+gx,c[1]],[c[0]-gx,c[1]],[c[0]+gx,c[1]+gy],[c[0]-gx,c[1]+gy],[c[0]+gx,c[1]-gy],[c[0]-gx,c[1]-gy]]){const b=boxAt(x,y);
-        if(b[0]<0||b[2]>AW||b[1]<0||b[3]>T.h||hit(b))continue;if(pts(b).some(([px,py])=>els.some(e=>inEl(e,px,py))))continue;pos=[x,y];break}}
+        if(!Z&&(b[0]<0||b[2]>AW||b[1]<0||b[3]>T.h)||hit(b))continue;if(pts(b).some(([px,py])=>els.some(e=>inEl(e,px,py))))continue;pos=[x,y];break}}
     if(!pos){HIDLAB.push(code);return}
-    placed.push(boxAt(pos[0],pos[1]));const fill=inside?onColor(col):col,y1=pos[1]+(two?-2:fs*.35),y2=pos[1]+(two?fs+2:fs*.35);
-    let g='';if(S.mapName)g+=t(pos[0],y1,code_,{fill});if(S.mapValue)g+=t(pos[0],y2,val,{fill,b:true});
-    out+=G(code,g,used)});
-  return G('Map labels',out,used)}
+    (Z?placedI:placedM).push(fbox(Z,boxAt(pos[0],pos[1])));const P=toF(Z,pos[0],pos[1]),fill=inside?onColor(col):col,y1=P[1]+(two?-2:fs*.35),y2=P[1]+(two?fs+2:fs*.35);
+    let g='';if(S.mapName)g+=t(P[0],y1,code_,{fill});if(S.mapValue)g+=t(P[0],y2,val,{fill,b:true});
+    if(Z)outI+=G(code,g,used);else out+=G(code,g,used)});
+  return{main:G('Map labels',out,used),inset:G('Inset map labels',outI,used)}}
 function render(){
   renderRegs();updMidHint();
   availability();
