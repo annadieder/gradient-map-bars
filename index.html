@@ -176,7 +176,7 @@ textarea{width:100%;height:110px;border:1px solid var(--line);border-radius:6px;
 </style>
 <section class="stage">
   <div class="bar">
-    <div class="bgs"><button class="sw" data-bg="light" style="background:#fff" aria-label="Light background"></button><button class="sw" data-bg="dark" style="background:#121417" aria-label="Dark background"></button><div class="seg" data-k="view" aria-label="Preview size"><button data-v="fit">Whole artboard</button><button data-v="width">Fit width</button></div><span class="st" id="mapTag"></span></div>
+    <div class="bgs"><button class="sw" data-bg="light" style="background:#fff" aria-label="Light background"></button><button class="sw" data-bg="dark" style="background:#121417" aria-label="Dark background"></button><div class="seg" data-k="view" aria-label="Preview size"><button data-v="fit">Fit</button><button data-v="width">Fit width</button></div><span class="st" id="mapTag"></span></div>
     <div class="bgs"><span id="msg" role="status"></span><button class="btn pri" id="dlSvg">Download SVG</button></div>
   </div>
   <div class="proof" id="proof">
@@ -941,10 +941,11 @@ function render(){
   ART={w:AW,h:A.H};sizeBoard();
 }
 function layout(T,SC,used){const mapH=Math.ceil(T.h),pts=buildPoints(T,SC,used),L=buildLegend(SC,used,mapH+LEGGAP),B=buildBars(AW,SC,used,mapH+LEGGAP+L.h+60);return{pts,L,B,H:B.h}}
-/* size the artboard to the pane: all of it in view, or as wide as the pane (then scroll) */
+/* size the artboard to the pane: Fit shows all of it, but never smaller than 60% of the pane's width, so a long
+   artboard stays readable and you scroll for the rest; Fit width is as wide as the pane (then scroll) */
 let ART=null;
 function sizeBoard(){const p=$('#proof'),sv=$('#mapSvg');if(!ART||!p)return;const cs=getComputedStyle(p),cw=p.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),ch=p.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
-  const k=Math.max(.05,S.view==='width'?cw/ART.w:Math.min(cw/ART.w,ch/ART.h));sv.style.width=(ART.w*k).toFixed(1)+'px';sv.style.height=(ART.h*k).toFixed(1)+'px'}
+  const kw=cw/ART.w,k=Math.max(.05,S.view==='width'?kw:Math.min(kw,Math.max(ch/ART.h,kw*.6)));sv.style.width=(ART.w*k).toFixed(1)+'px';sv.style.height=(ART.h*k).toFixed(1)+'px'}
 new ResizeObserver(()=>sizeBoard()).observe($('#proof'));
 function exportSvg(){
   const T=getTemplate(whichMap());if(!T.text)return'';
