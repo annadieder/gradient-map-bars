@@ -141,6 +141,9 @@ textarea{width:100%;height:110px;border:1px solid var(--line);border-radius:6px;
     <label>Size <input type="number" data-k="r" step="0.5" min="1"></label></div>
   <div class="row"><select data-k="ptStroke" aria-label="Outline"><option value="dark">Outline: darker shade</option><option value="bg">Outline: background</option><option value="ink">Outline: text colour</option><option value="none">No outline</option></select></div>
   <div class="row"><label id="avMRank"><input type="checkbox" data-k="mRank"> Rank in centre</label><label><input type="checkbox" data-k="spread"> Spread overlapping</label></div>
+  <div id="avInset"><div class="row"><label><input type="checkbox" data-k="euInset"> Europe inset</label><label>Width <input type="number" data-k="insetW" step="10" min="120"></label></div>
+  <p class="note">World map only. Places in the zoomed area move into the inset, at the same pin size and line weight. It goes on an empty part of the map. In the SVG it is a clipping mask.</p>
+  <div class="row"><span class="st bad" id="insetSt"></span></div></div>
   </div>
   <div class="row"><button class="btn" id="resetAll">Reset settings</button></div>
 </aside>
@@ -152,26 +155,23 @@ textarea{width:100%;height:110px;border:1px solid var(--line);border-radius:6px;
 .sw{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}
 .sw.on{box-shadow:0 0 0 2px var(--acc)}
 #msg{font-size:12.5px;color:var(--acc)}
-.proof{flex:1;display:grid;grid-template-rows:minmax(0,1fr) minmax(0,1fr);border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.pane{position:relative;padding:18px}
-.pane+.pane{border-top:1px dashed color-mix(in srgb,var(--line) 60%,transparent)}
-.pane>svg{position:absolute;inset:18px;width:calc(100% - 36px);height:calc(100% - 36px)}
-.tag{position:absolute;top:6px;left:10px;font-size:11px;opacity:.5;color:var(--tagc,#888)}
+.proof{flex:1;display:flex;overflow:auto;scrollbar-gutter:stable;padding:24px;border:1px solid var(--line);border-radius:10px;background:light-dark(#dcd6d0,#0b0907)}
+/* the artboard: exactly the exported SVG, edges shown against the grey pasteboard */
+#mapSvg{display:block;flex:none;margin:auto;box-shadow:0 0 0 1px rgba(0,0,0,.14),0 2px 14px rgba(0,0,0,.16)}
 #mapTip{position:fixed;pointer-events:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:13px;line-height:1.6;box-shadow:0 4px 16px rgba(0,0,0,.18);display:none;z-index:100;white-space:nowrap}
 #mapTip strong{display:block;font-weight:700;margin-bottom:1px}
 #mapTip .tip-val{display:block;font-weight:600;color:var(--acc)}
 #mapTip .tip-extra{display:block;font-size:12px;color:var(--mute)}
 #mapSvg [data-name]{cursor:pointer}
-@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr);height:auto}.stage{height:auto}.proof{grid-template-rows:340px 420px}}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr);height:auto}.stage{height:auto}.proof{flex:none;height:80vh}}
 </style>
 <section class="stage">
   <div class="bar">
-    <div class="bgs"><button class="sw" data-bg="light" style="background:#fff" aria-label="Light background"></button><button class="sw" data-bg="dark" style="background:#121417" aria-label="Dark background"></button><span class="st" id="mapTag"></span></div>
+    <div class="bgs"><button class="sw" data-bg="light" style="background:#fff" aria-label="Light background"></button><button class="sw" data-bg="dark" style="background:#121417" aria-label="Dark background"></button><div class="seg" data-k="view" aria-label="Preview size"><button data-v="fit">Whole artboard</button><button data-v="width">Fit width</button></div><span class="st" id="mapTag"></span></div>
     <div class="bgs"><span id="msg" role="status"></span><button class="btn pri" id="dlSvg">Download SVG</button></div>
   </div>
   <div class="proof" id="proof">
-    <div class="pane"><svg id="mapSvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"><g id="tplLayer"></g><g id="mapDyn"></g></svg></div>
-    <div class="pane"><svg id="barSvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"></svg></div>
+    <svg id="mapSvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" aria-label="Artboard preview"><rect id="artBg" x="0" y="0" width="1200" height="1"/><g id="tplLayer"></g><g id="mapDyn"></g><g id="barLayer"></g></svg>
   </div>
 </section>
 </div>
@@ -204,7 +204,7 @@ const TEMPLATES={
 };
 
 const D={data:'',coords:{},grad:'viridis',custom:['#2b1a5e','#c2367a','#ffcf5c'],gradEdit:{},gradType:'linear',dgrad:'orTeal',divMid:'',rev:false,scale:'linear',
-  bg:'light',bgc:'#f3ede4',r:7,ptStroke:'dark',marker:'dot',mRank:false,spread:false,barMode:'scaled',flags:'none',iso:false,mapName:false,mapValue:false,mapFs:20,
+  bg:'light',bgc:'#f3ede4',r:7,ptStroke:'dark',marker:'dot',mRank:false,spread:false,barMode:'scaled',flags:'none',iso:false,mapName:false,mapValue:false,mapFs:20,euInset:false,insetW:360,view:'fit',
   cols:2,sort:'asis',sort2:'asis',shared:true,headers:true,rank:true,showName:true,namePos:'outStart',showValue:true,valuePos:'outEnd',
   barH:26,barGap:12,colGap:60,font:'Arial',fs:20,prefix:'',suffix:'',fmt:'comma',legTitle:'',legTicks:3,rankPos:'left',rankPre:'',rankSuf:'',valPre:'',valSuf:'',mapPre:'',mapSuf:'',mapValCol:'',colorBy:'gradient',regColors:{},valCol:'',labCol:'',sig:''};
 const V='20261207c',NC={cache:'no-store'};
@@ -315,15 +315,46 @@ function parseTable(txt){
   const blank=[...Array(w)].map((_,c)=>rows.every(r=>!String(r[c]).trim()));
   const groups=[];let cur=null;
   for(let c=0;c<w;c++){if(blank[c]){cur=null;continue}if(!cur){cur=[];groups.push(cur)}cur.push(c)}
-  return groups.map(cols=>({headers:cols.map(c=>String(rows[0][c]).trim()),body:rows.slice(1).map(r=>cols.map(c=>String(r[c]).trim())).filter(r=>r.some(v=>v))}));
+  return groups.map(cols=>{
+    const cells=rows.map(r=>cols.map(c=>String(r[c]).trim())).filter(r=>r.some(v=>v));
+    const h=headerRow(cells),body=cells.slice(h+1),g={headers:h>=0?cells[h]:cols.map(()=>''),body,noHead:h<0};
+    if(g.noHead){const r=detect(g),NM={name:'Name',value:'Value',label:'Label',country:'Country',region:'Region',rank:'Rank',lat:'Lat',lon:'Long',state:'State'};
+      for(const k in NM)if(r[k]>=0&&!g.headers[r[k]])g.headers[r[k]]=NM[k]}
+    /* every column gets a distinct, non-empty title, so the column pickers can tell them apart */
+    const seen=new Set();g.headers=g.headers.map((t,i)=>{let b=t||'Column '+(i+1),u=b,n=2;while(seen.has(u))u=b+' ('+n++ +')';seen.add(u);return u});
+    return g});
 }
+/* Which row holds the column titles: -1 when the data starts straight away with no titles.
+   A title line above the headers (one filled cell, e.g. "Rents 2026") is skipped. The row counts as titles when
+   it has words above a column of numbers, or names a column (City, Country, Rank…). */
+const HDRWORD=/^(name|names|city|cities|town|place|location|country|countries|nation|region|continent|state|province|rank|ranking|#|no\.?|pos\.?|position|value|values|amount|total|score|count|label|lat|latitude|lon|lng|long|longitude|metro|market|area)$/i;
+function headerRow(cells){
+  if(!cells.length)return -1;const w=cells[0].length,filled=r=>r.filter(Boolean).length;let s=0;
+  while(s<2&&s<cells.length-2&&w>1&&filled(cells[s])===1&&filled(cells[s+1])>1)s++;
+  const row=cells[s],body=cells.slice(s+1);if(!body.length)return s;
+  const isN=v=>!isNaN(num(v)),numCols=[...Array(w).keys()].filter(c=>{const v=body.map(r=>r[c]).filter(Boolean);return v.length&&v.filter(isN).length/v.length>=.8});
+  if(numCols.some(c=>row[c]&&!isN(row[c])))return s;
+  if(row.some(v=>HDRWORD.test(v.replace(/\s*\(.*\)\s*$/,'').trim())))return s;
+  if(numCols.length&&numCols.every(c=>!row[c])&&filled(row))return s;
+  return s>0?s-1:-1}
 function detect(g){
   const H=g.headers.map(h=>h.toLowerCase()),n=H.length;
   const frac=(c,f)=>{const v=g.body.map(r=>r[c]).filter(Boolean);return v.length?v.filter(f).length/v.length:0};
   const isNum=c=>frac(c,v=>!isNaN(num(v)))>.8,find=re=>H.findIndex(h=>re.test(h));
   let lat=find(/^lat/),lon=find(/^(lon|lng)/),country=find(/country|nation/),region=find(/region|continent/),rank=find(/^(rank|ranking|#|no\.?|pos\.?|position)$|^rank\b/);
   let name=-1,value=-1,label=find(/label/);
-  const st0=find(/^(state|us state|state\/province|province|st\.?)$/);
+  let st0=find(/^(state|us state|state\/province|province|st\.?)$/);
+  /* no titles (or titles that say nothing): work the columns out from what is in them */
+  {const taken=()=>[lat,lon,country,region,rank,label,st0];
+    if(rank<0&&g.noHead){const ints=c=>frac(c,v=>/^#?\d{1,4}\.?$/.test(v)),nNum=[...Array(n).keys()].filter(isNum).length;
+      for(let c=0;c<n;c++)if(ints(c)>.95&&(frac(c,v=>/^#/.test(v))>.8||nNum>=2)){const vs=g.body.map(r=>parseInt(String(r[c]).replace('#',''))).filter(v=>!isNaN(v));if(vs.length&&Math.min(...vs)<=3&&Math.max(...vs)<=vs.length*3){rank=c;break}}}
+    if(lat<0&&lon<0&&g.noHead)for(let c=0;c<n-1;c++){const la=frac(c,v=>Math.abs(num(v))<=90&&/\.\d/.test(v)),lo=frac(c+1,v=>Math.abs(num(v))<=180&&/\.\d/.test(v));
+      if(c!==rank&&c+1!==rank&&la>.9&&lo>.9&&[...Array(n).keys()].some(k=>k!==c&&k!==c+1&&k!==rank&&isNum(k))){lat=c;lon=c+1;break}}
+    const textCol=c=>!taken().includes(c)&&!isNum(c)&&frac(c,v=>/[a-z]/i.test(v))>.8;
+    if(region<0)for(let c=0;c<n;c++)if(textCol(c)&&frac(c,v=>!!regionSet(v))>.8&&new Set(g.body.map(r=>norm(r[c]))).size<=Math.max(3,g.body.length/2)){region=c;break}
+    /* a second column of countries next to the names (the first column of countries is the names themselves) */
+    if(country<0){const cc=[...Array(n).keys()].filter(c=>textCol(c)&&frac(c,v=>!!ccOf(v))>.7);if(cc.length){const first=[...Array(n).keys()].find(textCol);country=cc.find(c=>c!==first)??-1}}
+    if(st0<0&&g.noHead)for(let c=0;c<n;c++)if(textCol(c)&&c!==country&&frac(c,v=>!!ST_BOX[areaKeyUS(v)])>.8&&[...Array(n).keys()].some(k=>k!==c&&textCol(k)&&frac(k,v=>!ST_BOX[areaKeyUS(v)])>.5)){st0=c;break}}
   for(let c=0;c<n;c++)if(c!==country&&c!==region&&c!==rank&&c!==label&&c!==st0&&!isNum(c)&&frac(c,v=>/[a-z]/i.test(v))>.8&&frac(c,v=>/\d/.test(v))<.5){name=c;break}
   if(name<0&&country>=0){name=country;country=-1}
   for(let c=0;c<n;c++)if(c!==lat&&c!==lon&&c!==rank&&isNum(c)&&!/^(year|id)$/.test(H[c])){value=c;break}
@@ -334,9 +365,9 @@ function detect(g){
 let GFMT=[],GROUPS=[],ROLES=[],ITEMS=[],HASLL=false,HASRANK=false,REGIONS=[];
 function readData(){
   GROUPS=parseTable(S.data);ROLES=GROUPS.map(detect);
-  const sig=GROUPS.map(g=>g.headers.join('|')).join('||');
+  const sig=GROUPS.map(g=>g.headers.join('|')+(g.noHead?'|'+(g.body[0]||[]).join('|'):'')).join('||');
   if(sig!==S.sig){S.sig=sig;{const g=GROUPS[0],r=ROLES[0];S.valCol=g&&r.value>=0?g.headers[r.value]:'';S.labCol=g?(r.label>=0?g.headers[r.label]:S.valCol):''}
-    S.legTitle=GROUPS[0]&&ROLES[0].value>=0?GROUPS[0].headers[ROLES[0].value]:'';
+    S.legTitle=GROUPS[0]&&!GROUPS[0].noHead&&ROLES[0].value>=0?GROUPS[0].headers[ROLES[0].value]:'';
     S.cols=GROUPS.length>=2?2:1;S.mapValCol=''}
   fillColPick();const AUTOL=ROLES.map(r=>r.label);
   GROUPS.forEach((g,i)=>{const r=ROLES[i];
@@ -371,8 +402,8 @@ function fillColPick(){
   $('#labColSel').innerHTML=g.headers.filter(Boolean).map(o).join('');
   $('#mapValSel').innerHTML='<option value="">Same as bars</option>'+g.headers.map((h,c)=>h&&c!==r.name?(c===r.rank?`<option value="${esc(h)}">Rank (${esc(h)})</option>`:o(h)):'').join('');
 }
-function dataStatus(){const st=$('#dataSt');if(!st)return;st.className='st good';if(!ITEMS.length){const g=GROUPS[0],r=ROLES[0];st.className='st bad';st.textContent=!S.data.trim()?'':!g||!g.body.length?'No rows found under the header row':r.value<0?'No number column found':r.name<0?'No column of place names found':'No rows with both a name and a number';return}
-  st.textContent=`✓ ${ITEMS.length} rows${GROUPS.length>1?` in ${GROUPS.length} tables`:''}${HASRANK?' · rank column found':''}`;}
+function dataStatus(){const st=$('#dataSt');if(!st)return;st.className='st good';if(!ITEMS.length){const g=GROUPS[0],r=ROLES[0];st.className='st bad';st.textContent=!S.data.trim()?'':!g||!g.body.length?'No rows of data found':r.value<0?'No number column found':r.name<0?'No column of place names found':'No rows with both a name and a number';return}
+  st.textContent=`✓ ${ITEMS.length} rows${GROUPS.length>1?` in ${GROUPS.length} tables`:''}${HASRANK?' · rank column found':''}${GROUPS.some(g=>g.noHead)?' · no header row, columns read from the values':''}`;}
 function geoStatus(){dataStatus();
   if(AREA){const st=$('#geoSt'),btn=$('#geoBtn');btn.classList.add('hide');$('#geoAsk').classList.add('hide');const miss=ITEMS.filter(i=>!AREAMAP[i.name]).map(i=>i.name);
     st.textContent=(AREA==='us'?'State':'Country')+' data · shading the map'+(miss.length?' · not on map: '+miss.join(', '):'');st.className='st '+(miss.length?'bad':'good');return}
@@ -610,16 +641,17 @@ function needCountries(){return effFlags()!=='none'||isoOn()}
 function setAvail(el,ok,why){if(!el)return;el.classList.toggle('off',!ok);el.title=ok?'':why;
   el.querySelectorAll('input,select,button,textarea').forEach(e=>e.disabled=!ok);if(el.matches('input,select,button'))el.disabled=!ok}
 function availability(){const n=ITEMS.length>0,two=+S.cols===2;
-  const titlesAvail=n&&(two?GROUPS.length>=2:GROUPS.length===1);
+  const titlesAvail=n&&(two?GROUPS.length>=2:GROUPS.length===1)&&!GROUPS.every(g=>g.noHead);
   setAvail($('#avFlags'),flagsOK(),n?'All places are in the US':'Load data first');
   setAvail($('#avIso'),isoOK(),!n?'Load data first':allUS()?'All places are in the US':'The names are already countries');
   setAvail($('#avRank'),HASRANK,'Your data has no rank column');
   ['#afRankLab','[data-k=rankPre]','[data-k=rankSuf]'].forEach(q=>setAvail($(q),HASRANK,'Your data has no rank column'));
-  setAvail($('#avHeaders'),titlesAvail,two&&GROUPS.length<2?'Titles come from two side-by-side tables':'Load data first');
+  setAvail($('#avHeaders'),titlesAvail,!n?'Load data first':GROUPS.every(g=>g.noHead)?'Your data has no header row':two&&GROUPS.length<2?'Titles come from two side-by-side tables':'Load data first');
   setAvail($('#avMapLab'),n&&(hasPoints()||!!AREA),'Locate places first (Add lat/long)');
   setAvail($('#avStops'),!byRegion(),'Not used when colouring by region');
   setAvail($('#mkBox'),hasPoints(),'Needs city-level data with lat/long');
   setAvail($('#avMRank'),hasPoints()&&HASRANK,'Your data has no rank column');
+  setAvail($('#avInset'),insetOK(),'Needs city-level data on the world map');
   {const rb=$('[data-k=colorBy] [data-v=region]');if(rb){rb.disabled=!REGIONS.length;rb.title=REGIONS.length?'':'Your data has no region column'}
    if(!REGIONS.length&&S.colorBy==='region')S.colorBy='gradient'}
 }
@@ -638,13 +670,64 @@ const TX=(x,y,txt,o={})=>`<text${o.id?` id="${o.id}"`:''} x="${x.toFixed(2)}" y=
 const G=(name,inner,used,attrs='')=>inner?`<g id="${aiId(name,used)}"${attrs}>${inner}</g>`:'';
 function pinPath(x,y,R){const H=R*2.6,d=H-R,c=R/d,sn=Math.sqrt(1-c*c),lx=x-R*sn,ly=y-d+R*c,rx=x+R*sn;
   return`M${x.toFixed(2)},${y.toFixed(2)}L${lx.toFixed(2)},${ly.toFixed(2)}A${R},${R} 0 1 1 ${rx.toFixed(2)},${ly.toFixed(2)}Z`}
+/* Markers for city data. With the Europe inset on, places inside the zoomed area are drawn only in the inset;
+   the inset's basemap and markers sit in a group clipped by a rectangle (an Illustrator clipping mask).
+   Markers and map lines are never scaled up: pins keep the same size, and the zoomed basemap's line widths are
+   divided by the zoom, so everything in the inset matches the main map. */
+let INSET_MSG='';
+const insetOK=()=>hasPoints()&&whichMap()==='world';
 function buildPoints(T,SC,used){
   if(AREA)return areaLabels(T,used);
+  const all=[];
+  [...ITEMS].sort((a,b)=>a.value-b.value).forEach(it=>{if(isNaN(it.lat))return;const q=T.proj([it.lon,it.lat]);if(!q||!isFinite(q[0]))return;
+    all.push({it,x:(q[0]-T.cx)*T.s,y:(q[1]-T.cy)*T.s})});
+  INSET_MSG='';const IN=S.euInset&&insetOK()?insetGeom(T,all):null;
+  if(!IN)return pointLayers(all,AW,used,'',SC);
+  const inA=n=>n.x>=IN.ax&&n.x<=IN.ax+IN.aw&&n.y>=IN.ay&&n.y<=IN.ay+IN.ah;
+  const main=all.filter(n=>!inA(n)),ins=all.filter(inA).map(n=>({it:n.it,x:IN.ix+(n.x-IN.ax)*IN.k,y:IN.iy+(n.y-IN.ay)*IN.k}));
+  const ink=inkHex(),bg=bgHex(),f=v=>+v.toFixed(2);
+  const locator=`<rect id="${aiId('Inset area',used)}" x="${f(IN.ax)}" y="${f(IN.ay)}" width="${f(IN.aw)}" height="${f(IN.ah)}" fill="none" stroke="${ink}" stroke-width="1"/>`;
+  /* the zoomed basemap: same artwork, line widths divided by the zoom, ids made unique */
+  const t=baseText(T,SC).replace(/stroke-width="([\d.]+)"/g,(m,v)=>`stroke-width="${+(v/IN.k).toFixed(4)}"`).replace(/\sid="([^"]+)"/g,(m,id)=>` id="${aiId(id+' inset',used)}"`);
+  const map=`<g id="${aiId('Inset basemap',used)}" transform="matrix(${f(IN.k*1e4)/1e4} 0 0 ${f(IN.k*1e4)/1e4} ${f(IN.ix-IN.ax*IN.k)} ${f(IN.iy-IN.ay*IN.k)})"><g transform="scale(${+T.s.toFixed(6)}) translate(${-T.cx},${-T.cy})">${t}</g></g>`;
+  const clipId=aiId('Europe inset mask',used),box=`x="${f(IN.ix)}" y="${f(IN.iy)}" width="${IN.iw}" height="${IN.ih}"`;
+  const inner=`<rect id="${aiId('Inset background',used)}" ${box} fill="${bg}"/>`+map+pointLayers(ins,IN.ix+IN.iw,used,'Inset ',SC);
+  return pointLayers(main,AW,used,'',SC)+G('Inset area box',locator,used)+
+    G('Europe inset',`<defs><clipPath id="${clipId}"><rect ${box}/></clipPath></defs>`+G('Inset contents',inner,used,` clip-path="url(#${clipId})"`)+
+      `<rect id="${aiId('Inset frame',used)}" ${box} fill="none" stroke="${ink}" stroke-width="1"/>`,used)}
+/* Where the inset goes: the zoom is set so Europe's places fill the inset, then the inset is put on the closest
+   empty part of the map (preferring below Europe: the Atlantic and Africa) that covers no other place, label or the
+   zoomed area itself. If it fits nowhere it is made narrower; if it still fits nowhere it is left off. */
+function insetGeom(T,all){
+  const R=+S.r||7,pin=S.marker==='pin',H=R*2.6,fs=MFS(),lab=S.mapName||S.mapValue;
+  const eu=all.filter(n=>n.it.lat>=34&&n.it.lat<=72&&n.it.lon>=-25&&n.it.lon<=45);
+  if(eu.length<2){INSET_MSG=eu.length?'Only one place in Europe: nothing to zoom':'No places in Europe';return null}
+  const bx0=d3.min(eu,n=>n.x),bx1=d3.max(eu,n=>n.x),by0=d3.min(eu,n=>n.y),by1=d3.max(eu,n=>n.y),bw=Math.max(bx1-bx0,24),bh=Math.max(by1-by0,16);
+  const top=(pin?H:R)+10,side=R+12,bot=R+10,lw=it=>(S.mapName?tw(it.name,fs):0)+(S.mapName&&S.mapValue?6:0)+(S.mapValue?tw(mapText(it),fs):0);
+  for(const sz of[1,.85,.7,.55]){
+    const iw=Math.round(Math.max(120,+S.insetW||360)*sz);
+    /* room on the right for the labels of the easternmost places */
+    const rp=lab?Math.min(iw*.35,side+5+d3.max(eu.filter(n=>n.x>bx1-bw*.25),n=>lw(n.it))):side;
+    let k=Math.min((iw-side-rp)/bw,8),ih=Math.round(Math.max(iw*.45,Math.min(iw*1.25,bh*k+top+bot)));k=Math.min(k,(ih-top-bot)/bh);
+    if(k<1.2){INSET_MSG='Europe already fills that much of the map: make the inset wider';return null}
+    const aw=iw/k,ah=ih/k,ax=(bx0+bx1)/2-aw/2+(rp-side)/2/k,ay=by0-(top+(ih-top-bot-bh*k)/2)/k;
+    const inA=n=>n.x>=ax&&n.x<=ax+aw&&n.y>=ay&&n.y<=ay+ah;
+    /* things the inset must not cover, in artboard units: markers and labels left on the main map, and the zoomed area */
+    const obs=[[ax-10,ay-10,ax+aw+10,ay+ah+10]];
+    all.forEach(n=>{if(inA(n))return;obs.push([n.x-R-3,n.y-(pin?H:R)-3,n.x+R+3,n.y+R+3]);
+      if(lab){const w=lw(n.it),cy=pin?n.y-(H-R):n.y,l=n.x+R+5+w>AW-4;obs.push([l?n.x-R-5-w:n.x+R+5,cy-fs*.7,l?n.x-R-5:n.x+R+5+w,cy+fs*.5])}});
+    /* aim for the middle of Africa (usually empty), then the nearest free spot to that */
+    let best=null;const af=T.proj([18,2]),tx=(af[0]-T.cx)*T.s,ty=(af[1]-T.cy)*T.s;
+    for(let y=6;y<=T.h-ih-6;y+=6)for(let x=6;x<=AW-iw-6;x+=6){
+      if(obs.some(o=>x-6<o[2]&&x+iw+6>o[0]&&y-6<o[3]&&y+ih+6>o[1]))continue;
+      const cx=x+iw/2,cy=y+ih/2,sc=Math.hypot(cx-tx,(cy-ty)*1.5);if(!best||sc<best.sc)best={sc,x,y}}
+    if(best){if(sz<1)INSET_MSG='Made narrower to fit an empty part of the map';return{ax,ay,aw,ah,k,ix:best.x,iy:best.y,iw,ih}}}
+  INSET_MSG='No empty part of the map is big enough for the inset';return null}
+/* markers, leader lines, ranks and labels for one set of places; xMax is the right edge labels must stay inside */
+function pointLayers(list,xMax,used,pre,SC){
   const ink=inkHex(),bg=bgHex(),fs=MFS(),R=+S.r||7,pin=S.marker==='pin',H=R*2.6;
   const strokeOf=c=>S.ptStroke==='none'?'none':S.ptStroke==='ink'?ink:S.ptStroke==='bg'?bg:d3.color(c).darker(2.6).formatHex();
-  const nodes=[];
-  [...ITEMS].sort((a,b)=>a.value-b.value).forEach(it=>{if(isNaN(it.lat))return;const q=T.proj([it.lon,it.lat]);if(!q||!isFinite(q[0]))return;
-    const x=(q[0]-T.cx)*T.s,y=(q[1]-T.cy)*T.s,hy=pin?y-(H-R):y;nodes.push({it,ox:x,oy:y,x,y:hy,hx:x,hy})});
+  const nodes=list.map(({it,x,y})=>{const hy=pin?y-(H-R):y;return{it,ox:x,oy:y,x,y:hy,hx:x,hy}});
   if(S.spread&&nodes.length>1){
     const sim=d3.forceSimulation(nodes).force('c',d3.forceCollide(R+2).strength(1).iterations(3)).force('x',d3.forceX(n=>n.hx).strength(.12)).force('y',d3.forceY(n=>n.hy).strength(.12)).stop();
     for(let i=0;i<300;i++)sim.tick();
@@ -659,12 +742,12 @@ function buildPoints(T,SC,used){
     if(HASRANK&&S.mRank&&it.rank){const t=rk(it),rf=Math.max(6,Math.round(R*(t.length>1?.95:1.15))),lb=c=>c==='1'?.10:.04,rb=c=>c==='1'?.17:.04,adv=tw(t,rf,true)/rf,
       ox=(adv/2-(lb(t[0])+adv-rb(t[t.length-1]))/2)*rf;/* shift so the ink, not the advance box, is centred; digits' cap height is .716em */
       ranks+=`<text x="${(bx+ox).toFixed(2)}" y="${(cy+rf*.358).toFixed(2)}" text-anchor="middle" font-family="${esc(S.font)}" font-size="${rf}" font-weight="700" fill="${onColor(c)}">${esc(t)}</text>`}
-    const ly=cy+fs*.35,lw=(S.mapName?tw(it.name,fs):0)+(S.mapName&&S.mapValue?6:0)+(S.mapValue?tw(mapText(it),fs):0),left=bx+R+5+lw>AW-4;
+    const ly=cy+fs*.35,lw=(S.mapName?tw(it.name,fs):0)+(S.mapName&&S.mapValue?6:0)+(S.mapValue?tw(mapText(it),fs):0),left=bx+R+5+lw>xMax-4;
     let lx=left?bx-R-5-lw:bx+R+5;
     if(S.mapName){names+=TX(lx,ly,it.name,{fs,fill:ink});lx+=tw(it.name,fs)+6}
     if(S.mapValue)vals+=TX(lx,ly,mapText(it),{fs,fill:ink});
   });
-  return G('Leader lines',leaders,used)+G(pin?'Pins':'Points',marks,used)+G('Marker ranks',ranks,used)+G('Map labels',G('Place names',names,used)+G('Values',vals,used),used);
+  return G(pre+'Leader lines',leaders,used)+G(pre+(pin?'Pins':'Points'),marks,used)+G(pre+'Marker ranks',ranks,used)+G(pre+'Map labels',G(pre+'Place names',names,used)+G(pre+'Values',vals,used),used);
 }
 function buildBars(width,SC,used,y0){
   const ink=inkHex(),fs=FS(),nCols=+S.cols,gap=8;
@@ -674,7 +757,8 @@ function buildBars(width,SC,used,y0){
   else cols=[ITEMS];
   const sorter=m=>m==='desc'?(a,b)=>b.value-a.value:m==='asc'?(a,b)=>a.value-b.value:null;
   cols=cols.map((c,ci)=>{const f=sorter(nCols===2&&ci===1?S.sort2:S.sort);return f?[...c].sort(f):c});
-  const titles=nCols===2&&byG.length>=2?[0,1].map(i=>GROUPS[i].headers[ROLES[i].name]||''):cols.map(()=>GROUPS.length===1&&nCols===1?(GROUPS[0].headers[ROLES[0].name]||''):'');
+  const ttl=i=>GROUPS[i].noHead?'':GROUPS[i].headers[ROLES[i].name]||'';
+  const titles=nCols===2&&byG.length>=2?[0,1].map(ttl):cols.map(()=>GROUPS.length===1&&nCols===1?ttl(0):'');
   const M=MARGIN;width-=2*M;
   const colW=(width-(+S.colGap)*(nCols-1))/nCols,gMin=Math.min(0,d3.min(ITEMS,i=>i.value)||0),gMax=Math.max(0,d3.max(ITEMS,i=>i.value)||0)||(gMin<0?0:1),DIV=gMin<0&&S.barMode!=='equal';
   const RP=()=>{const r=S.rankPos==='right',nb=!S.showName||S.namePos==='outStart';return nb?(r?'col':'edge'):(r?'afterName':'beforeName')};
@@ -687,7 +771,7 @@ function buildBars(width,SC,used,y0){
   const rowH=+S.barH+(+S.barGap),headH=S.headers&&titles.some(Boolean)?Math.round(fs*2):0;
   let out='';
   cols.forEach((col,ci)=>{
-    const RH=(()=>{const gi=byG.length>=2&&nCols===2?Math.min(ci,GROUPS.length-1):0;return headH&&ROLES[gi]&&ROLES[gi].rank>=0?tw(GROUPS[gi].headers[ROLES[gi].rank],fs+2):0})(),showR=HASRANK&&S.rank&&RP()==='edge',x0=M+ci*(colW+(+S.colGap)),rankW=showR?Math.max(RH,...col.map(i=>tw(rk(i),fs)))+12:0;
+    const RH=(()=>{const gi=byG.length>=2&&nCols===2?Math.min(ci,GROUPS.length-1):0;return headH&&ROLES[gi]&&ROLES[gi].rank>=0&&!GROUPS[gi].noHead?tw(GROUPS[gi].headers[ROLES[gi].rank],fs+2):0})(),showR=HASRANK&&S.rank&&RP()==='edge',x0=M+ci*(colW+(+S.colGap)),rankW=showR?Math.max(RH,...col.map(i=>tw(rk(i),fs)))+12:0;
     const leftW=Math.max(headH&&titles[ci]&&S.showName&&S.namePos==='outStart'?tw(titles[ci],fs+2)+gap+(showR?gap:0):0,...col.map(it=>{const l=parts(it).outStart;return l.length?wOf(l)+gap:0}));
     const rightW=Math.max(0,...col.map(it=>{const l=parts(it).outEnd;return l.length?wOf(l)+gap:0}));
     const rankRW=HASRANK&&S.rank&&RP()==='col'?Math.max(RH,...col.map(i=>tw(rk(i),fs)))+gap:0,fk=effFlags(),fh=+S.barH,fl=fk==='none'?[]:col.map(flagOf),flagArea=fk==='none'?0:Math.max(fh*(fk==='circle'?1:1.686),...fl.map(f=>f&&f!=='loading'?flagW(f,fk,fh):0))+gap;
@@ -712,7 +796,7 @@ function buildBars(width,SC,used,y0){
     });
     const bx0=x0+rankW+leftW+flagArea+rankRW,nameOut=S.showName&&S.namePos==='outStart',tx=nameOut?bx0-rankRW-flagArea-gap:bx0;
     let title=headH&&titles[ci]?TX(tx,y0+fs,titles[ci],{fs:fs+2,fill:ink,bold:true,end:nameOut,id:aiId('Title',used)}):'';
-    {const gi=byG.length>=2&&nCols===2?Math.min(ci,GROUPS.length-1):0,rh=ROLES[gi]&&ROLES[gi].rank>=0?GROUPS[gi].headers[ROLES[gi].rank]:'';
+    {const gi=byG.length>=2&&nCols===2?Math.min(ci,GROUPS.length-1):0,rh=ROLES[gi]&&ROLES[gi].rank>=0&&!GROUPS[gi].noHead?GROUPS[gi].headers[ROLES[gi].rank]:'';
       if(headH&&rh&&HASRANK&&S.rank){const rx=showR?x0+rankW-12:rankRW?bx0-gap:null;if(rx!=null)title+=TX(rx,y0+fs,rh,{fs:fs+2,fill:ink,bold:true,end:true,id:aiId('Rank title',used)})}}
     if(DIV&&col.length){const zx=bx0+negW+(-gMin)/(gMax-gMin)*(maxLen-negW),ya=y0+headH-4,yb=y0+headH+(col.length-1)*rowH+(+S.barH)+4;bars+=`<line id="${aiId('Zero line',used)}" x1="${zx.toFixed(2)}" y1="${ya.toFixed(2)}" x2="${zx.toFixed(2)}" y2="${yb.toFixed(2)}" stroke="${ink}" stroke-width="1"/>`}
     out+=G(titles[ci]||('Column '+(ci+1)),title+G('Bars',bars,used)+G('Flags',flags,used)+G('Ranks',ranks,used)+G('Names',names,used)+G('Values',vals,used),used);
@@ -742,9 +826,10 @@ function buildLegend(SC,used,y0){
   return{defs,svg,h:Math.ceil(ly-y0+LH+8+fs)};
 }
 let tplDrawn='';
-const basemap=(T,SC)=>{let t=T.text;
+const baseText=(T,SC)=>{let t=T.text;
   if(AREA&&SC){const F={},TIPS={};ITEMS.forEach(it=>{const id=AREAMAP[it.name];if(id){F[id]=colorOf(it,SC);TIPS[id]=` data-name="${esc(it.name)}" data-value="${esc(valText(it))}"${it.region?` data-extra="${esc(it.region)}"`:''}` }});const noTip=x=>x.replace(/\sdata-(name|value|extra)="[^"]*"/g,'');t=t.replace(/<(path|polygon)([^>]*?)\sid="([^"]+)"([^>]*?)fill="[^"]*"/g,(m,tag,a,id,b)=>F[id]?`<${tag}${noTip(a)} id="${id}"${TIPS[id]||''}${noTip(b)}fill="${F[id]}"`:m)}if(S.bg==='dark')t=t.replace(/fill="#(cecece|e6e7e8)"/gi,'fill="#3b3f46"').replace(/stroke="#fff(fff)?"/gi,'stroke="#121417"');
-  return`<g id="Basemap" transform="scale(${+T.s.toFixed(6)}) translate(${-T.cx},${-T.cy})">${t}</g>`};
+  return t};
+const basemap=(T,SC)=>`<g id="Basemap" transform="scale(${+T.s.toFixed(6)}) translate(${-T.cx},${-T.cy})">${baseText(T,SC)}</g>`;
 const LBL={};
 function areaCentre(T,id){const k=T.key+'|'+id;if(LBL[k])return LBL[k];
   const el=document.querySelector('#tplLayer [id="'+CSS.escape(id)+'"]');if(!el)return null;let best=null;
@@ -806,7 +891,6 @@ function render(){
   renderRegs();updMidHint();
   availability();
   const key=whichMap(),T=getTemplate(key),SC=colorScale();
-  $('#proof').style.background=bgHex();$('#proof').style.setProperty('--tagc',inkHex());
   $$('.sw').forEach(b=>b.classList.toggle('on',b.dataset.bg===S.bg));
   $('#mapTag').textContent='';
   $$('.c2').forEach(e=>e.classList.toggle('hide',+S.cols!==2));$$('.c1').forEach(e=>e.classList.toggle('hide',+S.cols===2));
@@ -814,17 +898,23 @@ function render(){
   {const miss=needCountries()&&FIDX&&AREA!=='us'?ITEMS.filter(i=>!countryOf(i)).map(i=>i.name):[];$('#flagSt').textContent=miss.length?'No country found for: '+miss.join(', '):''}
   if(!T.text)return;
   {const sig=key+S.bg+(AREA?JSON.stringify(ITEMS.map(i=>[AREAMAP[i.name],colorOf(i,SC)])):'');if(tplDrawn!==sig){$('#tplLayer').innerHTML=basemap(T,SC);tplDrawn=sig}}
-  const used=new Set(),L=buildLegend(SC,used,T.h+LEGGAP);
-  $('#mapSvg').setAttribute('viewBox',`0 0 ${AW} ${(T.h+LEGGAP+L.h+10).toFixed(1)}`);
-  $('#mapDyn').innerHTML=L.defs+buildPoints(T,SC,used)+L.svg;
+  /* one artboard, laid out exactly as exportSvg() writes it */
+  const A=layout(T,SC,new Set(['Basemap']));
+  $('#mapSvg').setAttribute('viewBox',`0 0 ${AW} ${A.H}`);$('#artBg').setAttribute('height',A.H);$('#artBg').setAttribute('fill',bgHex());
+  $('#mapDyn').innerHTML=A.L.defs+A.pts+A.L.svg;$('#barLayer').innerHTML=A.B.bars;
+  $('#insetSt').textContent=S.euInset&&insetOK()?INSET_MSG:'';
   if(AREA==='world'&&HIDLAB.length)$('#mapTag').textContent=`${HIDLAB.length} map label${HIDLAB.length>1?'s':''} hidden to avoid overlap (${HIDLAB.join(', ')}) — lower the map text size to fit more`;
-  const B=buildBars(AW,SC,used,0),bs=$('#barSvg');
-  bs.setAttribute('viewBox',`0 0 ${AW} ${B.h}`);bs.innerHTML=B.bars;
+  ART={w:AW,h:A.H};sizeBoard();
 }
+function layout(T,SC,used){const mapH=Math.ceil(T.h),pts=buildPoints(T,SC,used),L=buildLegend(SC,used,mapH+LEGGAP),B=buildBars(AW,SC,used,mapH+LEGGAP+L.h+60);return{pts,L,B,H:B.h}}
+/* size the artboard to the pane: all of it in view, or as wide as the pane (then scroll) */
+let ART=null;
+function sizeBoard(){const p=$('#proof'),sv=$('#mapSvg');if(!ART||!p)return;const cs=getComputedStyle(p),cw=p.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),ch=p.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
+  const k=Math.max(.05,S.view==='width'?cw/ART.w:Math.min(cw/ART.w,ch/ART.h));sv.style.width=(ART.w*k).toFixed(1)+'px';sv.style.height=(ART.h*k).toFixed(1)+'px'}
+new ResizeObserver(()=>sizeBoard()).observe($('#proof'));
 function exportSvg(){
   const T=getTemplate(whichMap());if(!T.text)return'';
-  const SC=colorScale(),used=new Set(['Basemap']),mapH=Math.ceil(T.h);
-  const pts=buildPoints(T,SC,used),L=buildLegend(SC,used,mapH+LEGGAP),B=buildBars(AW,SC,used,mapH+LEGGAP+L.h+60),H=B.h;
+  const SC=colorScale(),{pts,L,B,H}=layout(T,SC,new Set(['Basemap']));
   return cleanSvg(`<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${AW}" height="${H}" viewBox="0 0 ${AW} ${H}">${L.defs}`+
     `<g id="Map">${basemap(T,SC)}${pts}</g>${L.svg}${B.bars}</svg>`);
 }
