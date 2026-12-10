@@ -87,9 +87,7 @@ textarea{width:100%;height:110px;border:1px solid var(--line);border-radius:6px;
   <div id="geoAsk" class="hide"></div>
 
   <h2>Layout</h2>
-  <div class="row"><label>Map <select data-k="mapSel" id="mapSel" aria-label="Map"><option value="auto">Auto</option><option value="world">World</option><option value="us">USA</option><option value="na">North America</option><option value="europe">Europe</option></select></label></div>
   <div id="avInset"><div class="row"><label><input type="checkbox" data-k="euInset"> Europe inset</label></div>
-  <p class="note">World map with city data. Europe is zoomed into a circle; pins and map lines stay the same size. In the SVG the circle is a clipping mask.</p>
   <div class="row"><span class="st bad" id="insetSt"></span></div></div>
   <div class="row"><div class="seg" data-k="cols">
     <button data-v="1" aria-label="One column" title="One column"><svg width="22" height="18" viewBox="0 0 22 18" fill="currentColor"><rect x="1" y="1" width="20" height="3"/><rect x="1" y="5.5" width="16" height="3"/><rect x="1" y="10" width="12" height="3"/><rect x="1" y="14.5" width="9" height="3"/></svg>1</button>
@@ -204,19 +202,19 @@ const TEMPLATES={
       pr:{lon:[-67.940,-65.223],lat:[17.912,18.516],box:[1108.69,1061.09,51.48,15.80]}},
   /* Built from Natural Earth 1:10m (states/provinces with lakes; countries, Ukraine incl. Crimea, Cyprus whole), simplified
      with mapshaper and projected with this page's d3, so these numbers are exact.
-     North America = Albers equal-area conic, parallels 20°N/60°N, centred on 96°W; Hawaii is moved to the bottom-left at the same scale.
+     North America = Albers equal-area conic, parallels 20°N/60°N, centred on 96°W; covers all of Mexico; Hawaii is moved to the bottom-left at the same scale.
      Europe = Lambert azimuthal equal-area centred on 10°E 52°N (the EU's ETRS89-LAEA). */
-  na:{src:'templates/na.svg',make:()=>d3.geoConicEqualArea().parallels([20,60]).rotate([96,0]),k:1113.515,tx:668.329,ty:881.433,crop:[0,0,1200,1053.8],
-      hi:{lon:[-161,-154],lat:[18,23],make:()=>d3.geoConicEqualArea().parallels([8,18]).rotate([157,0]).center([0,20.5]),at:[175,983.801]}},
+  na:{src:'templates/na.svg',make:()=>d3.geoConicEqualArea().parallels([20,60]).rotate([96,0]),k:1113.515,tx:668.329,ty:881.433,crop:[0,0,1200,1272],
+      hi:{lon:[-161,-154],lat:[18,23],make:()=>d3.geoConicEqualArea().parallels([8,18]).rotate([157,0]).center([0,20.5]),at:[175,1062.039]}},
   europe:{src:'templates/europe.svg',make:()=>d3.geoAzimuthalEqualArea().rotate([-10,-52]),k:1501.239,tx:416.503,ty:536.835,crop:[0,0,1200,975.2]}
 };
 const MAPNAME={world:'World',us:'USA',na:'North America',europe:'Europe'};
 
 const D={data:'',coords:{},grad:'viridis',custom:['#2b1a5e','#c2367a','#ffcf5c'],gradEdit:{},gradType:'linear',dgrad:'orTeal',divMid:'',rev:false,scale:'linear',
-  bg:'light',bgc:'#f3ede4',r:7,ptStroke:'dark',marker:'dot',mRank:false,spread:false,barMode:'scaled',flags:'none',iso:false,mapName:false,mapValue:false,mapFs:20,euInset:false,mapSel:'auto',view:'fit',
+  bg:'light',bgc:'#f3ede4',r:7,ptStroke:'dark',marker:'dot',mRank:false,spread:false,barMode:'scaled',flags:'none',iso:false,mapName:false,mapValue:false,mapFs:20,euInset:false,view:'fit',
   cols:2,sort:'asis',sort2:'asis',shared:true,headers:true,rank:true,showName:true,namePos:'outStart',showValue:true,valuePos:'outEnd',
   barH:26,barGap:12,colGap:60,font:'Arial',fs:20,prefix:'',suffix:'',fmt:'comma',legTitle:'',legTicks:3,rankPos:'left',rankPre:'',rankSuf:'',valPre:'',valSuf:'',mapPre:'',mapSuf:'',mapValCol:'',colorBy:'gradient',regColors:{},valCol:'',labCol:'',sig:''};
-const V='20261210a',NC={cache:'no-store'};
+const V='20261210b',NC={cache:'no-store'};
 const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 try{['gmb3:s','gmb2:s'].forEach(k=>localStorage.removeItem(k))}catch(e){}
 let S=Object.assign({},D,{regColors:{},custom:[...D.custom],gradEdit:{}});S.scale='linear';S.font='Arial';if(S.bg==='custom')S.bg='light';
@@ -377,7 +375,7 @@ function readData(){
   const sig=GROUPS.map(g=>g.headers.join('|')+(g.noHead?'|'+(g.body[0]||[]).join('|'):'')).join('||');
   if(sig!==S.sig){S.sig=sig;{const g=GROUPS[0],r=ROLES[0];S.valCol=g&&r.value>=0?g.headers[r.value]:'';S.labCol=g?(r.label>=0?g.headers[r.label]:S.valCol):''}
     S.legTitle=GROUPS[0]&&!GROUPS[0].noHead&&ROLES[0].value>=0?GROUPS[0].headers[ROLES[0].value]:'';
-    S.cols=GROUPS.length>=2?2:1;S.mapValCol='';S.mapSel='auto'}
+    S.cols=GROUPS.length>=2?2:1;S.mapValCol=''}
   fillColPick();const AUTOL=ROLES.map(r=>r.label);
   GROUPS.forEach((g,i)=>{const r=ROLES[i];
     const col=h=>{if(!h||!GROUPS[0])return -1;let c=g.headers.indexOf(h);if(c<0){const c0=GROUPS[0].headers.indexOf(h);if(c0>=0&&c0<g.headers.length)c=c0}return c};
@@ -579,20 +577,21 @@ const inUS=(la,lo)=>(la>24&&la<50&&lo>-125.5&&lo<-66)||(la>17.6&&la<18.8&&lo>-68
 /* the European countries that make Auto pick the Europe map (Russia is left out: most of it is off that map) */
 const EURO=new Set([...CONT.EU,'GE','AM','AZ','CY','XK','TR']);EURO.delete('RU');
 const inEuropeLL=(la,lo)=>la>=34&&la<=72&&lo>=-25&&lo<=50;
-/* the map you picked, or Auto: from the data */
+/* the map is picked from the data: only US -> USA; US/Canada/Mexico -> North America; only Europe -> Europe; else World */
+const NA_CC=['US','PR','CA','MX'];
+const inMexicoLL=(la,lo)=>la>14.4&&la<32.8&&lo>-118.5&&lo<-86.6;
 function whichMap(){
-  if(S.mapSel&&S.mapSel!=='auto'&&TEMPLATES[S.mapSel])return S.mapSel;
   if(!ITEMS.length)return'world';if(AREA)return AREA;
   const cc=i=>ccOf(i.country)||i.cc||'';
   const withC=ITEMS.filter(i=>i.country);
   if(withC.length===ITEMS.length){const c=withC.map(cc);
-    if(c.every(x=>['US','PR'].includes(x)))return'us';if(c.every(x=>['US','CA'].includes(x)))return'na';if(c.every(x=>EURO.has(x)))return'europe';
+    if(c.every(x=>['US','PR'].includes(x)))return'us';if(c.every(x=>NA_CC.includes(x)))return'na';if(c.every(x=>EURO.has(x)))return'europe';
     if(!ITEMS.some(i=>!isNaN(i.lat)))return'world'}
   const ll=ITEMS.filter(i=>!isNaN(i.lat));if(!ll.length)return'world';
   /* in the US: the country when known, else inside a state shape on the US map (Toronto and Vancouver sit inside the rough box) */
   const usPt=i=>{const c=cc(i);return c?['US','PR'].includes(c):inUS(i.lat,i.lon)&&(!TCACHE.us||!TCACHE.us.proj||!!stateAt(i.lat,i.lon))};
   if(ll.every(usPt))return'us';
-  if(ll.every(i=>{const c=cc(i);return c?['US','CA'].includes(c):usPt(i)||(i.lat>41.6&&i.lat<84&&i.lon>-141.1&&i.lon<-52)}))return'na';
+  if(ll.every(i=>{const c=cc(i);return c?NA_CC.includes(c):usPt(i)||(i.lat>41.6&&i.lat<84&&i.lon>-141.1&&i.lon<-52)||inMexicoLL(i.lat,i.lon)}))return'na';
   if(ll.every(i=>inEuropeLL(i.lat,i.lon)&&(!cc(i)||EURO.has(cc(i)))))return'europe';
   return'world';
 }
@@ -636,14 +635,14 @@ const CA_ALIAS={NEWFOUNDLAND:'newfoundland_and_labrador',LABRADOR:'newfoundland_
 const areaKeyNA=s=>{const u=UN(String(s).replace(/_/g,' '));if(CA_PR[u])return CA_PR[u];if(CA_ALIAS[u])return CA_ALIAS[u];return areaKeyUS(s)};
 const keyFn=k=>k==='us'?areaKeyUS:k==='na'?areaKeyNA:areaKeyW;
 let AREA=null,AREAMAP={};
-/* country or state/province data: which map's shapes the names match (Auto), or the map you picked */
+/* country or state/province data: which map's shapes the names match. US states only -> USA; with Canadian
+   provinces or Mexico -> North America; European countries only -> Europe; anything else -> World */
 function detectArea(){AREA=null;AREAMAP={};
   if(!ITEMS.length||HASLL)return;const H={};
   for(const key of Object.keys(TEMPLATES)){const T=TCACHE[key];if(!T||!T.ids)continue;const kf=keyFn(key),ids=new Map();T.ids.forEach(id=>{const k=kf(id);if(k&&!ids.has(k))ids.set(k,id)});
     const m={};let n=0;ITEMS.forEach(it=>{const id=ids.get(kf(it.name));if(id){m[it.name]=id;n++}});H[key]={m,f:n/ITEMS.length}}
   const f=k=>H[k]?H[k].f:0,pick=k=>{AREA=k;AREAMAP=H[k]?H[k].m:{}};
   if(Math.max(0,...Object.keys(H).map(f))<.7)return;
-  if(S.mapSel&&S.mapSel!=='auto'&&TEMPLATES[S.mapSel])return pick(S.mapSel);
   if(f('us')>=.7&&f('us')>=f('na'))return pick('us');
   if(f('na')>=.7)return pick('na');
   if(f('europe')>=.7&&f('europe')>=f('world')&&ITEMS.every(it=>!H.europe.m[it.name]||EURO.has(ccOf(it.name)||'')))return pick('europe');
@@ -916,7 +915,6 @@ function render(){
   $('#mapSvg').setAttribute('viewBox',`0 0 ${AW} ${A.H}`);$('#artBg').setAttribute('height',A.H);$('#artBg').setAttribute('fill',bgHex());
   $('#mapDyn').innerHTML=A.L.defs+A.pts+A.L.svg;$('#barLayer').innerHTML=A.B.bars;
   $('#insetSt').textContent=S.euInset&&insetOK()?INSET_MSG:'';
-  {const o=$('#mapSel option[value=auto]');if(o)o.textContent='Auto'+(ITEMS.length&&S.mapSel==='auto'?' ('+MAPNAME[key]+')':'')}
   if(OFFMAP.length)$('#mapTag').textContent=`Not on the ${MAPNAME[key]} map: ${OFFMAP.join(', ')}`;
   if(AREA&&AREA!=='us'&&HIDLAB.length)$('#mapTag').textContent=`${HIDLAB.length} map label${HIDLAB.length>1?'s':''} hidden to avoid overlap (${HIDLAB.join(', ')}) — lower the map text size to fit more`;
   ART={w:AW,h:A.H};sizeBoard();
@@ -951,7 +949,7 @@ $$('[data-k]').forEach(el=>{const k=el.dataset.k;
   if(el.classList.contains('seg')){el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S[k]=/^\d+$/.test(b.dataset.v)?+b.dataset.v:b.dataset.v;save();syncControls();render()});return}
   el.addEventListener('input',()=>{S[k]=el.type==='checkbox'?el.checked:el.type==='number'?(el.value===''?'':+el.value):el.value;save();render()});
 });
-$$('#valColSel,#labColSel,#mapSel').forEach(el=>el.addEventListener('input',()=>{readData();render()}));
+$$('#valColSel,#labColSel').forEach(el=>el.addEventListener('input',()=>{readData();render()}));
 $('[data-k=colorBy]').addEventListener('click',()=>{const g=GROUPS[0],r=ROLES[0];if(!g)return;const vh=r.value>=0?g.headers[r.value]:'',rh=r.region>=0?g.headers[r.region].replace(/\s*\(optional\)\s*/i,''):'';
   if(S.colorBy==='region'&&(S.legTitle===vh||!S.legTitle))S.legTitle=rh;else if(S.colorBy==='gradient'&&S.legTitle===rh)S.legTitle=vh;syncControls();render()});
 $('[data-k=mRank]').addEventListener('input',()=>{if(S.mRank&&+S.r<12){S.r=14;save();syncControls();render()}});
