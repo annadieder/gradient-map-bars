@@ -795,23 +795,23 @@ function pointLayers(list,xMax,used,pre,SC,bare){
     const sim=d3.forceSimulation(nodes).force('c',d3.forceCollide(R+2).strength(1).iterations(3)).force('x',d3.forceX(n=>n.hx).strength(.12)).force('y',d3.forceY(n=>n.hy).strength(.12)).stop();
     for(let i=0;i<300;i++)sim.tick();
   }
-  let marks='',leaders='',ranks='',names='',vals='';
-  nodes.forEach(n=>{const it=n.it,c=colorOf(it,SC),st=strokeOf(c),dx=n.x-n.hx,dy=n.y-n.hy,moved=Math.hypot(dx,dy)>1;
+  /* one group per place: its leader line, marker, rank, name and value together */
+  let out='';
+  nodes.forEach(n=>{let leaders='',marks='',ranks='',names='',vals='';const it=n.it,c=colorOf(it,SC),st=strokeOf(c),dx=n.x-n.hx,dy=n.y-n.hy,moved=Math.hypot(dx,dy)>1;
     const bx=n.ox+dx,by=n.oy+dy,cy=pin?by-(H-R):by,stA=st!=='none'?` stroke="${st}" stroke-width="1.5" stroke-linejoin="round"`:'';
     if(moved)leaders+=`<line x1="${n.ox.toFixed(2)}" y1="${n.oy.toFixed(2)}" x2="${bx.toFixed(2)}" y2="${by.toFixed(2)}" stroke="${ink}" stroke-width="1"/><circle cx="${n.ox.toFixed(2)}" cy="${n.oy.toFixed(2)}" r="2" fill="${ink}"/>`;
-    const id=aiId(it.name,used);
+    const id=aiId(it.name+(pin?' pin':' point'),used);
     const tipA=` data-name="${esc(it.name)}" data-value="${esc(valText(it))}"${it.country||it.region?` data-extra="${esc(it.country||it.region)}"`:''}`;
     marks+=pin?`<path id="${id}"${tipA} d="${pinPath(bx,by,R)}" fill="${c}"${stA}/>`:`<circle id="${id}"${tipA} cx="${bx.toFixed(2)}" cy="${by.toFixed(2)}" r="${R}" fill="${c}"${stA}/>`;
     if(HASRANK&&S.mRank&&it.rank){const t=rk(it),rf=Math.max(6,Math.round(R*(t.length>1?.95:1.15))),lb=c=>c==='1'?.10:.04,rb=c=>c==='1'?.17:.04,adv=tw(t,rf,true)/rf,
       ox=(adv/2-(lb(t[0])+adv-rb(t[t.length-1]))/2)*rf;/* shift so the ink, not the advance box, is centred; digits' cap height is .716em */
-      ranks+=`<text x="${(bx+ox).toFixed(2)}" y="${(cy+rf*.358).toFixed(2)}" text-anchor="middle" font-family="${esc(S.font)}" font-size="${rf}" font-weight="700" fill="${onColor(c)}">${esc(t)}</text>`}
+      ranks+=`<text id="${aiId(it.name+' rank',used)}" x="${(bx+ox).toFixed(2)}" y="${(cy+rf*.358).toFixed(2)}" text-anchor="middle" font-family="${esc(S.font)}" font-size="${rf}" font-weight="700" fill="${onColor(c)}">${esc(t)}</text>`}
     const ly=cy+fs*.35,lw=(S.mapName?tw(it.name,fs):0)+(S.mapName&&S.mapValue?6:0)+(S.mapValue?tw(mapText(it),fs):0),left=bx+R+5+lw>xMax-4;
     let lx=left?bx-R-5-lw:bx+R+5;
-    if(bare)return;
-    if(S.mapName){names+=TX(lx,ly,it.name,{fs,fill:ink});lx+=tw(it.name,fs)+6}
-    if(S.mapValue)vals+=TX(lx,ly,mapText(it),{fs,fill:ink});
-  });
-  return G(pre+'Leader lines',leaders,used)+G(pre+(pin?'Pins':'Points'),marks,used)+G(pre+'Marker ranks',ranks,used)+G(pre+'Map labels',G(pre+'Place names',names,used)+G(pre+'Values',vals,used),used);
+    if(!bare){if(S.mapName){names+=TX(lx,ly,it.name,{fs,fill:ink,id:aiId(it.name+' label',used)});lx+=tw(it.name,fs)+6}
+    if(S.mapValue)vals+=TX(lx,ly,mapText(it),{fs,fill:ink,id:aiId(it.name+' value',used)})}
+    out+=G(pre+it.name,leaders+marks+ranks+names+vals,used)});
+  return G(pre+(pin?'Pins':'Points'),out,used);
 }
 function buildBars(width,SC,used,y0){
   const ink=inkHex(),fs=FS(),nCols=+S.cols,gap=8;
