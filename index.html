@@ -215,12 +215,13 @@ const TEMPLATES={
   world:{src:'templates/world.svg',proj:'robinson',lon0:0,k:268.214,tx:687.615,ty:800.286,crop:[-50,380,1550,720],
       wrapChukotka:true}, // her file draws Russia's far east past the right edge (not wrapped to the left)
   us:{src:'templates/us.svg',proj:'albersUsa',k:1513.283,tx:610.933,ty:735.666,crop:[-30,390,1200,750],
-      pr:{lon:[-67.940,-65.223],lat:[17.912,18.516],box:[1108.69,1061.09,51.48,15.80]}},
+      pr:{lon:[-67.940,-65.223],lat:[17.912,18.516],box:[1108.69,1061.09,51.48,15.80]},dc:{cx:1106,cy:540,r:80}},
   /* Built from Natural Earth 1:10m (states/provinces with lakes; countries, Ukraine incl. Crimea, Cyprus whole), simplified
      with mapshaper and projected with this page's d3, so these numbers are exact.
      North America = Albers equal-area conic, parallels 20°N/60°N, centred on 96°W; covers all of Mexico; Hawaii is moved to the bottom-left at the same scale.
      Europe = Lambert azimuthal equal-area centred on 10°E 52°N (the EU's ETRS89-LAEA). */
-  na:{src:'templates/na.svg',make:()=>d3.geoConicEqualArea().parallels([20,60]).rotate([96,0]),k:1113.515,tx:668.329,ty:881.433,crop:[0,0,1200,1272],
+  na:{src:'templates/na.svg',make:()=>d3.geoConicEqualArea().parallels([20,60]).rotate([96,0]),k:1113.515,tx:668.329,ty:881.433,crop:[0,0,1200,1272],dc:{cx:1075,cy:800,r:62}, // DC inset circle: open Atlantic between Cape Hatteras and Bermuda
+      
       hi:{lon:[-161,-154],lat:[18,23],make:()=>d3.geoConicEqualArea().parallels([8,18]).rotate([157,0]).center([0,20.5]),at:[175,1062.039]}},
   europe:{src:'templates/europe.svg',make:()=>d3.geoAzimuthalEqualArea().rotate([-10,-52]),k:1501.239,tx:416.503,ty:536.835,crop:[0,0,1200,975.2]}
 };
@@ -872,7 +873,7 @@ const US_LBL={"washington":[219.5,58.9,2],"oregon":[196.4,143.6,2],"montana":[40
 const ST_CODE=Object.fromEntries(Object.entries(US_ST).map(([c,id])=>[id,c]));
 function dcInset(T,used){const it=ITEMS.find(i=>AREAMAP[i.name]==='dc');if(!it)return'';
   const el=document.querySelector('#tplLayer [id="dc"]');if(!el)return'';let b;try{b=el.getBBox()}catch(e){return''}
-  const SC=colorScale(),ink=inkHex(),bg=bgHex(),fs=MFS(),cx=1106,cy=540,r=80;
+  const SC=colorScale(),ink=inkHex(),bg=bgHex(),fs=MFS(),{cx,cy,r}=TEMPLATES[T.key].dc;
   const p=areaCentre(T,'dc'),dx=cx-p[0],dy=cy-p[1],d=Math.hypot(dx,dy),a=Math.atan2(dy,dx),t=Math.asin(Math.min(1,r/d)),L=Math.sqrt(Math.max(0,d*d-r*r));
   const t1=[p[0]+L*Math.cos(a-t),p[1]+L*Math.sin(a-t)],t2=[p[0]+L*Math.cos(a+t),p[1]+L*Math.sin(a+t)];
   const k=Math.min(r*.75/b.width,r*.6/b.height),sx=cx,sy=cy+(S.mapName||S.mapValue?fs*.35:0);
@@ -891,10 +892,13 @@ function usLabels(T,used){const fs=MFS(),SC=colorScale();let out='';
   return G('Map labels',out,used)}
 let HIDLAB=[];
 function areaLabels(T,used){HIDLAB=[];if(AREA==='us')return(S.mapName||S.mapValue?usLabels(T,used):'')+dcInset(T,used);
+  if(AREA==='na')return placeLabels(T,used)+dcInset(T,used);
+  return placeLabels(T,used)}
+function placeLabels(T,used){
   if(!S.mapName&&!S.mapValue)return'';const ink=inkHex(),bg=bgHex(),fs=MFS(),SC=colorScale(),two=S.mapName&&S.mapValue,placed=[];let out='';
   const A3=FIDX?Object.fromEntries(Object.entries(FIDX.iso3).map(([a,n])=>[n,a])):{};
   /* biggest countries first; a label that would collide with one already placed is left out */
-  const list=ITEMS.map(it=>{const id=AREAMAP[it.name],c=id&&areaCentre(T,id);return c?{it,c}:null}).filter(Boolean).sort((a,b)=>b.c[2]*b.c[3]-a.c[2]*a.c[3]);
+  const list=ITEMS.map(it=>{const id=AREAMAP[it.name],c=id&&!(AREA==='na'&&id==='dc')&&areaCentre(T,id);return c?{it,c}:null}).filter(Boolean).sort((a,b)=>b.c[2]*b.c[3]-a.c[2]*a.c[3]);
   const t=(x,y,str,o)=>`<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" text-anchor="middle" font-family="${esc(S.font)}" font-size="${fs}"${o.b?' font-weight="700"':''}${o.halo?` fill="${bg}" stroke="${bg}" stroke-width="${(fs*.22).toFixed(2)}" stroke-linejoin="round"`:` fill="${o.fill}"`}>${esc(str)}</text>`;
   const els=list.map(({it})=>document.querySelector('#tplLayer [id="'+CSS.escape(AREAMAP[it.name])+'"]')).filter(Boolean);
   const inEl=(el,x,y)=>{try{return el.isPointInFill(new DOMPoint(x/T.s+T.cx,y/T.s+T.cy))}catch(e){return false}};
