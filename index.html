@@ -135,13 +135,11 @@ textarea{width:100%;height:110px;border:1px solid var(--line);border-radius:6px;
   <div class="row" id="avMapLab"><span class="sub">Map</span><label><input type="checkbox" data-k="mapName"> Name</label><label><input type="checkbox" data-k="mapValue"> Value</label><select data-k="mapValCol" id="mapValSel" aria-label="Value shown on the map"></select><label>Size <input type="number" data-k="mapFs" step="1" min="6"></label></div>
   <div class="affix">
     <div class="afhd">Add text before or after values</div>
-    <p class="note">Typed exactly as shown, next to each value: e.g. <b>#</b> or <b>$</b> before, <b>K</b> or <b>%</b> after. Add a space if you want one.</p>
     <div class="afgrid"><span></span><span class="afcol">Before</span><span class="afcol">After</span>
       <span class="afrow" id="afRankLab">Rank</span><input type="text" data-k="rankPre" placeholder="e.g. #" aria-label="Text before each rank"><input type="text" data-k="rankSuf" aria-label="Text after each rank">
       <span class="afrow">Bar values</span><input type="text" data-k="valPre" placeholder="e.g. $" aria-label="Text before each bar value"><input type="text" data-k="valSuf" placeholder="e.g. K" aria-label="Text after each bar value">
       <span class="afrow">Map values</span><input type="text" data-k="mapPre" placeholder="e.g. $" aria-label="Text before each map value"><input type="text" data-k="mapSuf" placeholder="e.g. %" aria-label="Text after each map value">
     </div>
-    <p class="note" id="afNote">Map values is for the value labels on the map. A rank shown on the map uses the Rank boxes.</p>
   </div>
   <div class="row"><span class="sub">Text</span><label>Size <input type="number" data-k="fs" step="1" min="6"></label></div>
   <div class="row"><span class="sub">Legend</span><input type="text" data-k="legTitle" style="flex:1" aria-label="Legend title"><label id="avStops">Stops <input type="number" data-k="legTicks" min="2" max="11" step="1" style="width:56px"></label></div>
