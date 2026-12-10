@@ -239,13 +239,50 @@ let S=Object.assign({},D,{regColors:{},custom:[...D.custom],gradEdit:{}});S.scal
 const save=()=>{};
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const esc=s=>String(s??'').normalize('NFC').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let EUNUM=false;
 const num=v=>{let s=String(v??'').replace(/[\s$€£¥%\u00a0]/g,'').replace(/^\((.*)\)$/,'-$1').replace(/[−–]/g,'-');
   s=EUNUM?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');return s!==''&&isFinite(+s)?+s:NaN};
 const norm=s=>String(s??'').replace(/[łŁ]/g,'l').replace(/[øØ]/g,'o').replace(/[æÆ]/g,'ae').replace(/ß/g,'ss').replace(/[đĐ]/g,'d').replace(/ı/g,'i').replace(/[œŒ]/g,'oe').replace(/[þÞ]/g,'th').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[’'.]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+/* ---------- text encoding ----------
+   Accented names (Montréal, São Paulo, Zürich) must come through whatever made the file. Excel's plain "CSV" is
+   Windows-1252 on Windows and Mac Roman on Mac; "CSV UTF-8" and Google Sheets are UTF-8; "Unicode Text" is UTF-16.
+   readTextFile reads the bytes and picks the encoding; cleanText then repairs text already garbled by a wrong
+   guess somewhere else (MontrÃ©al, Montr√©al) and joins split accents (e + ́ → é, as macOS sometimes pastes). */
+const LEGACY=['windows-1252','macintosh'].map(enc=>{try{const td=new TextDecoder(enc),m=new Map();
+  for(let b=0x80;b<0x100;b++)m.set(td.decode(new Uint8Array([b])),b);return{enc,td,m}}catch(e){return null}}).filter(Boolean);
+function decodeBytes(buf){
+  const b=new Uint8Array(buf),dec=(e,x)=>new TextDecoder(e).decode(x);
+  if(b[0]===0xEF&&b[1]===0xBB&&b[2]===0xBF)return dec('utf-8',b.subarray(3));
+  if(b[0]===0xFF&&b[1]===0xFE)return dec('utf-16le',b.subarray(2));
+  if(b[0]===0xFE&&b[1]===0xFF)return dec('utf-16be',b.subarray(2));
+  {let ev=0,od=0;const n=Math.min(b.length,4000);for(let i=0;i<n;i++)if(!b[i])i%2?od++:ev++;   // UTF-16 with no BOM
+   if(od>n/8&&od>ev*4)return dec('utf-16le',b);if(ev>n/8&&ev>od*4)return dec('utf-16be',b)}
+  try{return new TextDecoder('utf-8',{fatal:true}).decode(b)}catch(e){}
+  /* not UTF-8: score each legacy reading by how word-like its accented letters are (é between lowercase letters, not È or Ž) */
+  let best=null,bs=-1e9;
+  for(const L of LEGACY){const t=L.td.decode(b);let sc=0;
+    for(let i=0;i<t.length;i++){const c=t[i];if(c<'\x80')continue;
+      if(!/\p{L}/u.test(c)){sc-=1;continue}
+      const nb=(t[i-1]||'')+(t[i+1]||''),low=/\p{Ll}/u.test(nb),up=/\p{Lu}/u.test(nb),cl=/\p{Ll}/u.test(c);
+      sc+=(low&&!up)?(cl?2:0):(up&&!low)?(cl?0:2):1}
+    if(sc>bs){bs=sc;best=t}}
+  return best??dec('utf-8',b)}
+const readTextFile=f=>f.arrayBuffer().then(decodeBytes);
+/* UTF-8 bytes that were read as Windows-1252 or Mac Roman: put each garbled run back, one character at a time */
+function fixMojibake(s){
+  if(!/[\u0080-￿]{2}/.test(s))return s;
+  const u8=new TextDecoder('utf-8',{fatal:true});
+  for(const L of LEGACY){let out='',i=0,hit=false;
+    while(i<s.length){const lead=L.m.get(s[i]),len=lead>=0xC2&&lead<=0xDF?2:lead>=0xE0&&lead<=0xEF?3:lead>=0xF0&&lead<=0xF4?4:0;
+      if(len){const bytes=[lead];for(let k=1;k<len;k++){const v=L.m.get(s[i+k]);if(v==null||v<0x80||v>0xBF)break;bytes.push(v)}
+        if(bytes.length===len){try{const ch=u8.decode(new Uint8Array(bytes));if([...ch].length===1){out+=ch;i+=len;hit=true;continue}}catch(e){}}}
+      out+=s[i++]}
+    if(hit)s=out}
+  return s}
+const cleanText=t=>fixMojibake(String(t??'').replace(/^﻿/,'')).replace(/﻿/g,'').normalize('NFC');
 const say=t=>{$('#msg').textContent=t;clearTimeout(say.t);say.t=setTimeout(()=>$('#msg').textContent='',3500)};
-const aiId=(s,used)=>{let b=String(s).trim().replace(/[^A-Za-z0-9_-]/g,c=>c===' '?'_x20_':'_x'+c.charCodeAt(0).toString(16).toUpperCase().padStart(2,'0')+'_')||'item';if(/^[0-9-]/.test(b))b='_'+b;let id=b,i=2;while(used.has(id))id=b+'_'+i++;used.add(id);return id};
+const aiId=(s,used)=>{let b=String(s).normalize('NFC').trim().replace(/[^A-Za-z0-9_-]/gu,c=>c===' '?'_x20_':'_x'+c.codePointAt(0).toString(16).toUpperCase().padStart(2,'0')+'_')||'item';if(/^[0-9-]/.test(b))b='_'+b;let id=b,i=2;while(used.has(id))id=b+'_'+i++;used.add(id);return id};
 
 /* ---------- countries & lookup ---------- */
 const CC=new Map();
@@ -1033,13 +1070,13 @@ $('[data-k=colorBy]').addEventListener('click',()=>{const g=GROUPS[0],r=ROLES[0]
 $('[data-k=mRank]').addEventListener('input',()=>{if(S.mRank&&+S.r<12){S.r=14;save();syncControls();render()}});
 $$('.sw').forEach(b=>b.onclick=()=>{S.bg=b.dataset.bg;save();render()});
 
-const dataEl=$('#data');dataEl.value=S.data;
-const setData=t=>{dataEl.value=S.data=t;save();readData();render()};
+const dataEl=$('#data');dataEl.value=S.data=cleanText(S.data);
+const setData=t=>{dataEl.value=S.data=cleanText(t);save();readData();render()};
 const dirty=()=>{const d=dataEl.value!==S.data;if(d){$('#dataSt').textContent='Not applied yet: press Use this data (or Ctrl/⌘+Enter)';$('#dataSt').className='st bad'}else dataStatus()};
 dataEl.addEventListener('input',dirty);
 dataEl.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();setData(dataEl.value);dirty()}});
 $('#applyBtn').onclick=()=>{setData(dataEl.value);dirty();say('Data updated')};
-$('#csvIn').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(setData);e.target.value=''};
+$('#csvIn').onchange=e=>{const f=e.target.files[0];if(f)readTextFile(f).then(setData).catch(()=>say('Could not read that file'));e.target.value=''};
 $('#sampleBtn').onclick=()=>{S.sig='';setData(SAMPLE)};
 $('#resetAll').onclick=()=>{S=Object.assign({},D,{data:S.data,coords:S.coords,regColors:{},custom:[...D.custom],gradEdit:{}});renderRegs.sig=null;save();syncControls();renderGrads();readData();render()};
 
