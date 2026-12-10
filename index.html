@@ -23,7 +23,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .stop .rname{font-size:13px;margin-left:4px}
 .stop .ctag{font-size:12px;color:var(--mute);margin-left:2px}
 /* our own colour picker (the browser's one cannot take a hex code everywhere) */
-.cpk{position:fixed;z-index:200;width:232px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;box-shadow:0 6px 24px rgba(0,0,0,.22)}
+.cpk{position:fixed;z-index:200;width:252px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;box-shadow:0 6px 24px rgba(0,0,0,.22)}
 .cpk-sv{position:relative;height:140px;border-radius:6px;cursor:crosshair;touch-action:none;background:linear-gradient(to top,#000,rgba(0,0,0,0)),linear-gradient(to right,#fff,var(--hue,red))}
 .cpk-dot{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.5);pointer-events:none}
 .cpk-hue{width:100%;margin:10px 0 6px;-webkit-appearance:none;appearance:none;height:12px;border-radius:6px;background:linear-gradient(to right,red,#ff0,lime,cyan,blue,#f0f,red)}
@@ -34,6 +34,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .cpk-row input{min-height:30px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:2px 5px;color:var(--ink)}
 #cpkHex{width:92px;font:13px ui-monospace,Menlo,monospace;text-transform:lowercase}
 .cpk-row input[type=number]{width:54px}
+.cpk-row .btn{min-height:30px;padding:4px 9px;font-size:12.5px;flex:1 1 auto;white-space:nowrap}
 .cpk-prev{width:30px;height:30px;border-radius:6px;border:1px solid var(--line);flex:none}
 #customBox{margin-top:8px}.edhd{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;color:var(--mute);min-height:34px}
 label.off{opacity:.4;cursor:not-allowed}label.off input{cursor:not-allowed}
@@ -190,6 +191,7 @@ textarea{width:100%;height:110px;border:1px solid var(--line);border-radius:6px;
   <input type="range" id="cpkHue" class="cpk-hue" min="0" max="360" step="1" aria-label="Hue">
   <div class="cpk-row"><span class="cpk-prev" id="cpkPrev"></span><label>Hex <input type="text" id="cpkHex" maxlength="7" spellcheck="false" aria-label="Hex code"></label></div>
   <div class="cpk-row"><label>R <input type="number" id="cpkR" min="0" max="255" aria-label="Red"></label><label>G <input type="number" id="cpkG" min="0" max="255" aria-label="Green"></label><label>B <input type="number" id="cpkB" min="0" max="255" aria-label="Blue"></label></div>
+  <div class="cpk-row"><button type="button" class="btn" id="cpkDrop" title="Pick a colour from anywhere on your screen">Eyedropper</button><button type="button" class="btn" id="cpkSys" title="Open your browser's or system's own colour picker">System picker</button></div>
 </div>
 <script src="vendor/d3.min.js"></script>
 <script src="vendor/d3-geo-projection.min.js"></script>
@@ -297,18 +299,38 @@ function regionSet(r){const t=norm(r);if(!t)return null;const out=new Set(),addC
   if(/europ/.test(t))addC('EU');if(/\basia\b|asian/.test(t)&&!/pac/.test(t))addC('AS');if(/africa/.test(t))addC('AF');if(/oceania|australasia|pacific|australia/.test(t))addC('OC');
   return out.size?out:null}
 const RCACHE=new Map();
-function resolve(name,country,state,fuzzy=true,region=''){
-  const ck=[name,country,state,fuzzy,region].join('|');if(RCACHE.has(ck))return RCACHE.get(ck);
+/* US regions as used in US datasets (Census regions and divisions, plus common names), as lists of states.
+   A Region column of these, or of US state names, means the places are in those states. */
+const USREG_SRC={'northeast':'CT ME MA NH RI VT NJ NY PA','new england':'CT ME MA NH RI VT','mid atlantic':'NJ NY PA DE MD DC','middle atlantic':'NJ NY PA',
+  'midwest':'IL IN MI OH WI IA KS MN MO NE ND SD','east north central':'IL IN MI OH WI','west north central':'IA KS MN MO NE ND SD','upper midwest':'MN WI MI IA ND SD',
+  'great lakes':'IL IN MI OH WI MN NY PA','great plains':'KS NE ND SD OK MT WY CO','plains':'KS NE ND SD OK','rust belt':'PA OH MI IN IL WI NY WV',
+  'south':'DE FL GA MD NC SC VA DC WV AL KY MS TN AR LA OK TX','southeast':'AL FL GA KY MS NC SC TN VA WV AR LA','south atlantic':'DE FL GA MD NC SC VA DC WV',
+  'east south central':'AL KY MS TN','west south central':'AR LA OK TX','southwest':'AZ NM TX OK NV UT CO CA','gulf coast':'TX LA MS AL FL','mid south':'TN AR MS KY AL LA',
+  'west':'AZ CO ID MT NV NM UT WY AK CA HI OR WA','mountain':'AZ CO ID MT NV NM UT WY','mountain west':'AZ CO ID MT NV NM UT WY','rockies':'CO ID MT NM UT WY','rocky mountains':'CO ID MT NM UT WY',
+  'pacific':'AK CA HI OR WA','west coast':'CA OR WA','pacific northwest':'WA OR ID','northwest':'WA OR ID MT WY AK','east coast':'ME NH MA RI CT NY NJ PA DE MD DC VA NC SC GA FL',
+  'tri state':'NY NJ CT','appalachia':'WV KY TN PA OH VA NC','dmv':'DC MD VA','southern california':'CA','northern california':'CA','socal':'CA','norcal':'CA','bay area':'CA',
+  'sun belt':'AL AZ AR CA FL GA LA MS NV NM NC OK SC TN TX'};
+let USREG=null;
+function usRegionStates(r){const t=norm(r).replace(/\b(us|u s|usa|united states|region|regions|the|of|states|america|american)\b/g,' ').replace(/\s+/g,' ').trim();if(!t)return null;
+  if(!USREG)USREG=Object.fromEntries(Object.entries(USREG_SRC).map(([k,v])=>[k,new Set(v.split(' ').map(c=>US_ST[c]))]));
+  if(USREG[t])return USREG[t];const id=areaKeyUS(r);return ST_BOX[id]?new Set([id]):null}
+/* which US state a city from the list is in (memoised; from the US map's state shapes, else the rough boxes) */
+const STOF=new Map();
+function stateIdOf(i){if(STOF.has(i))return STOF.get(i);const c=CITIES[i];let id='';if(c[2]==='US'){const n=stateAt(c[3],c[4]);id=n?areaKeyUS(n):(Object.keys(ST_BOX).find(k=>inBoxLL(ST_BOX[k],c[3],c[4]))||'')}STOF.set(i,id);return id}
+/* opt.states: only towns in these US states. opt.ratio: how much bigger the top match must be than the next to be
+   taken without asking (10 normally; 3 once the sheet itself has narrowed the country or region) */
+function resolve(name,country,state,fuzzy=true,region='',opt={}){
+  const ck=[name,country,state,fuzzy,region,opt.states?[...opt.states].join():'',opt.ratio||''].join('|');if(RCACHE.has(ck))return RCACHE.get(ck);
   const sid=state?areaKeyUS(state):'',box=ST_BOX[sid],cc=ccOf(country)||(box?'US':''),C=CITIES;
   const byPop=arr=>[...new Set(arr)].sort((a,b)=>C[b][5]-C[a][5]);
   const look=k=>{const ks=[k];if(ALIAS[k])ks.push(ALIAS[k]);return byPop(ks.flatMap(x=>IDX.get(x)||[]))};
-  const rs=cc?null:regionSet(region),inCC=i=>cc?C[i][2]===cc:(!rs||rs.has(C[i][2])),inRel=i=>cc&&(REL[cc]||[]).includes(C[i][2]),inB=i=>!box||inBoxLL(box,C[i][3],C[i][4]);
+  const rs=cc?null:regionSet(region),inCC=i=>cc?C[i][2]===cc:(!rs||rs.has(C[i][2])),inRel=i=>cc&&(REL[cc]||[]).includes(C[i][2]),inB=i=>(!box||inBoxLL(box,C[i][3],C[i][4]))&&(!opt.states||opt.states.has(stateIdOf(i)));
   /* the sheet's own country/state first; the country's territories (Hong Kong for China) next */
   const fit=arr=>{let p=arr.filter(i=>inCC(i)&&inB(i));if(!p.length)p=arr.filter(i=>inRel(i)&&inB(i));return p};
   const done=r=>{RCACHE.set(ck,r);return r};
   const raw=String(name||'').trim(),k=norm(raw),exact=look(k),pool=fit(exact);
   if(pool.length){const top=pool[0],nx=pool[1];
-    if(!nx||C[nx][5]*10<=C[top][5])return done({sure:true,best:top,cands:pool.slice(0,6)});
+    if(!nx||C[nx][5]*(opt.ratio||10)<=C[top][5])return done({sure:true,best:top,cands:pool.slice(0,6)});
     return done({sure:false,why:'more than one place has this name',best:top,cands:pool.slice(0,6)})}
   /* not exact: collect likely matches, best first, and ask */
   let cands=[],why='';const add=(arr,w)=>{arr=arr.filter(i=>!cands.includes(i));if(arr.length&&!why)why=w;cands.push(...arr)};
@@ -318,7 +340,7 @@ function resolve(name,country,state,fuzzy=true,region=''){
   (strip||raw).split(/\s*[-–—\/&,]\s*|\s+and\s+/i).map(norm).filter(x=>x&&x!==k).forEach(x=>add(fit(look(x)),'looks like more than one place'));
   {const pre=[];for(const[key,arr]of IDX)if(key.startsWith(k+' ')||key.replace(/ /g,'')===k.replace(/ /g,''))pre.push(...arr);add(fit(byPop(pre)),'not an exact name match')}
   if(fuzzy&&k.length>=3&&cands.length<3){const max=Math.max(1,Math.floor(k.length/4)),hits=[];
-    for(const[key,arr]of IDX){const ok=arr.filter(i=>(inCC(i)||inRel(i))&&inB(i));if(!ok.length)continue;const d=lev(k,key,max);if(d<=max)hits.push(...ok.map(i=>[i,d]))}
+    for(const[key,arr]of IDX){let ok=arr.filter(i=>inCC(i)||inRel(i));if(!ok.length)continue;const d=lev(k,key,max);if(d>max)continue;ok=ok.filter(inB);if(ok.length)hits.push(...ok.map(i=>[i,d]))}
     hits.sort((a,b)=>a[1]-b[1]||C[b[0]][5]-C[a[0]][5]);add([...new Set(hits.map(h=>h[0]))].slice(0,5),'spelled a little differently')}
   if(exact.length)add(exact.slice(0,4),box&&exact.some(inCC)?'not found in that state':'found, but in a different country');
   cands=cands.slice(0,6);
@@ -393,14 +415,14 @@ function readData(){
   if(sig!==S.sig){S.sig=sig;{const g=GROUPS[0],r=ROLES[0];S.valCol=g&&r.value>=0?g.headers[r.value]:'';S.labCol=g?(r.label>=0?g.headers[r.label]:S.valCol):''}
     S.legTitle=GROUPS[0]&&!GROUPS[0].noHead&&ROLES[0].value>=0?GROUPS[0].headers[ROLES[0].value]:'';
     S.cols=GROUPS.length>=2?2:1;S.mapValCol=''}
-  fillColPick();const AUTOL=ROLES.map(r=>r.label);
+  fillColPick();
   GROUPS.forEach((g,i)=>{const r=ROLES[i];
     const col=h=>{if(!h||!GROUPS[0])return -1;let c=g.headers.indexOf(h);if(c<0){const c0=GROUPS[0].headers.indexOf(h);if(c0>=0&&c0<g.headers.length)c=c0}return c};
     {const c=col(S.valCol);if(c>=0)r.value=c}
     {const c=col(S.labCol);if(c>=0)r.label=c===r.value?-1:c}});
-  {const LC=i=>ROLES[i].label>=0?ROLES[i].label:AUTOL[i],lab=GROUPS.flatMap((g,i)=>LC(i)>=0?g.body.map(r=>r[LC(i)]):[]).filter(Boolean),m=lab[0]?String(lab[0]).match(/^([^\d\-.]*)[\-\d.,]+\s*([KMB]?)\s*([^\d]*)$/i):null;
+  {const LC=i=>ROLES[i].label>=0?ROLES[i].label:ROLES[i].value,lab=GROUPS.flatMap((g,i)=>LC(i)>=0?g.body.map(r=>r[LC(i)]):[]).filter(Boolean),m=lab[0]?String(lab[0]).match(/^([^\d\-.]*)[\-\d.,]+\s*([KMB]?)\s*([^\d]*)$/i):null;
     S.prefix=m?m[1].trim():'';S.suffix=m?m[3].trim():'';S.fmt=lab.some(v=>/\d\s*[KMB]\b/i.test(v))?'short':'comma'}
-  GFMT=GROUPS.map((g,i)=>{const lc=ROLES[i].label>=0?ROLES[i].label:AUTOL[i],v=lc>=0?g.body.map(r=>r[lc]).find(Boolean):'',m=v?String(v).match(/^([^\d\-.]*)[\-\d.,]+\s*([KMB]?)\s*([^\d]*)$/i):null;return{p:m?m[1].trim():'',s:m?m[3].trim():''}});
+  GFMT=GROUPS.map((g,i)=>{const lc=ROLES[i].label>=0?ROLES[i].label:ROLES[i].value,v=lc>=0?g.body.map(r=>r[lc]).find(Boolean):'',m=v?String(v).match(/^([^\d\-.]*)[\-\d.,]+\s*([KMB]?)\s*([^\d]*)$/i):null;return{p:m?m[1].trim():'',s:m?m[3].trim():''}});
   syncControls();
   ITEMS=[];HASLL=false;
   GROUPS.forEach((g,gi)=>{const r=ROLES[gi];g.body.forEach(row=>{
@@ -471,12 +493,17 @@ async function addLatLong(){
   const btn=$('#geoBtn');btn.disabled=true;btn.textContent='Adding…';
   try{
     await loadCities();
-    const todo=ITEMS.filter(i=>isNaN(i.lat)),res=new Map(todo.map(it=>[it,resolve(it.name,it.country,it.state,true,it.region)]));
-    /* rows with no country: if the sheet's other places are mostly in one country, a same-name town there wins */
-    const ccs=ITEMS.map(it=>{const r=res.get(it);return ccOf(it.country)||(r&&r.sure?CITIES[r.best][2]:it.cc||'')}).filter(Boolean),cnt=d3.rollup(ccs,v=>v.length,x=>x),
+    const todo=ITEMS.filter(i=>isNaN(i.lat));
+    /* a Region column that is all US regions (West, Northeast, Pacific Northwest…) or US states: every row is in the US,
+       in the states of its own region */
+    const regs=ITEMS.filter(it=>!it.country&&!it.state).map(it=>it.region),usCtx=regs.length>0&&regs.every(r=>r&&usRegionStates(r));
+    const first=it=>usCtx&&!it.country&&!it.state&&it.region?resolve(it.name,'US','',true,'',{states:usRegionStates(it.region),ratio:3}):resolve(it.name,it.country,it.state,true,it.region);
+    const res=new Map(todo.map(it=>[it,first(it)]));
+    /* rows with no country: if the sheet's other places are mostly in one country, look them up in that country only */
+    const ccs=ITEMS.map(it=>{const r=res.get(it);return usCtx?'US':ccOf(it.country)||(r&&r.sure?CITIES[r.best][2]:it.cc||'')}).filter(Boolean),cnt=d3.rollup(ccs,v=>v.length,x=>x),
       top=[...cnt].sort((a,b)=>b[1]-a[1])[0],dom=top&&ccs.length>=3&&top[1]/ccs.length>=.6?top[0]:'';
     todo.forEach(it=>{const k=gkey(it);let r=res.get(it);
-      if(!r.sure&&dom&&!it.country&&r.why==='more than one place has this name'){const inDom=r.cands.filter(i=>CITIES[i][2]===dom);if(inDom.length===1)r={sure:true,best:inDom[0],cands:r.cands}}
+      if(!r.sure&&dom&&!it.country&&!usCtx){const r2=resolve(it.name,dom,it.state,true,'',{ratio:3});if(r2.cands.length)r=r2}
       if(r.sure){const c=CITIES[r.best];S.coords[k]=[c[3],c[4],c[2]];delete ASK[k]}else ASK[k]=r});
     save();
   }catch(e){say('Could not load the city list.')}
@@ -552,8 +579,8 @@ $('#addHigh').onclick=()=>{const g=editable();g.colors.push(g.colors[g.colors.le
 $('#gradReset').onclick=()=>{delete S.gradEdit[curId()];save();renderGrads();render()};
 /* runs after the generic switch handler has stored the new choice */
 $('[data-k=gradType]').addEventListener('click',()=>setTimeout(()=>{renderGrads();render()}));
-/* the value the centre colour sits on: typed by you, else the middle of the data's range */
-const autoMid=()=>{const v=ITEMS.map(i=>i.value);if(!v.length)return 0;return(d3.min(v)+d3.max(v))/2};
+/* the value the centre colour sits on: typed by you, else 0 when the data runs from negative to positive, else the middle of the range */
+const autoMid=()=>{const v=ITEMS.map(i=>i.value);if(!v.length)return 0;const mn=d3.min(v),mx=d3.max(v);return mn<0&&mx>0?0:(mn+mx)/2};
 const divMid=()=>{const n=num(S.divMid);return isNaN(n)?autoMid():n};
 const updMidHint=()=>{const el=$('#divMidIn');if(el)el.placeholder='auto: '+(ITEMS.length?+autoMid().toFixed(2):0)};
 let rafR=0;const renderSoon=()=>{if(rafR)return;rafR=requestAnimationFrame(()=>{rafR=0;render()})};
@@ -797,7 +824,7 @@ function buildBars(width,SC,used,y0){
     const leftW=Math.max(headH&&titles[ci]&&S.showName&&S.namePos==='outStart'?tw(titles[ci],fs+2)+gap+(showR?gap:0):0,...col.map(it=>{const l=parts(it).outStart;return l.length?wOf(l)+gap:0}));
     const rightW=Math.max(0,...col.map(it=>{const l=parts(it).outEnd;return l.length?wOf(l)+gap:0}));
     const rankRW=HASRANK&&S.rank&&RP()==='col'?Math.max(RH,...col.map(i=>tw(rk(i),fs)))+gap:0,fk=effFlags(),fh=+S.barH,fl=fk==='none'?[]:col.map(flagOf),flagArea=fk==='none'?0:Math.max(fh*(fk==='circle'?1:1.686),...fl.map(f=>f&&f!=='loading'?flagW(f,fk,fh):0))+gap;
-    const maxLen=Math.max(40,colW-rankW-leftW-rightW-flagArea-rankRW),negW=DIV?Math.max(0,...col.filter(it=>it.value<0).map(it=>{const l=parts(it).outEnd;return l.length?wOf(l)+gap:0})):0;
+    const maxLen=Math.max(40,colW-rankW-leftW-rightW-flagArea-rankRW),negW=DIV?Math.max(0,...col.filter(it=>it.value<0).map(it=>{const p=parts(it),l=[...p.outEnd,...p.inStart,...p.inEnd];return l.length?wOf(l)+gap*(l.length+1):0})):0;
     let bars='',ranks='',names='',vals='',flags='';
     col.forEach((it,i)=>{
       const bx=x0+rankW+leftW+flagArea+rankRW,neg=DIV&&it.value<0,span=gMax-gMin,plen=maxLen-negW,len=S.barMode==='equal'?maxLen:DIV?Math.abs(it.value)/span*plen:Math.max(0,it.value/gMax*maxLen),
@@ -1016,7 +1043,12 @@ $('#dlSvg').onclick=async()=>{const svg=exportSvg(),name='gradient-map-bars.svg'
    const r=el.getBoundingClientRect(),w=box.offsetWidth,h=box.offsetHeight;
    box.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';box.style.top=(r.bottom+6+h>innerHeight-8?Math.max(8,r.top-h-6):r.bottom+6)+'px';hex.focus();hex.select()}
  function close(){if(box.hidden)return;box.hidden=true;const t=target;target=null;if(t&&t.isConnected)t.focus()}
- document.addEventListener('click',e=>{const el=e.target.closest&&e.target.closest('input[type=color]');if(!el)return;e.preventDefault();if(target===el&&!box.hidden)close();else open(el)},true);
+ /* Eyedropper: the browser's screen colour picker where it has one (Chrome, Edge). System picker: the browser's own
+   colour dialog (in Safari this is the macOS colour panel, which has its own eyedropper). */
+ let passNative=false;const drop=$('#cpkDrop');if(!window.EyeDropper)drop.hidden=true;
+ drop.addEventListener('click',async()=>{const t=target;try{const r=await new EyeDropper().open();if(target!==t||!r||!r.sRGBHex)return;const c=d3.rgb(r.sRGBHex);setRgb(c.r,c.g,c.b);apply()}catch(e){}});
+ $('#cpkSys').addEventListener('click',()=>{const t=target;close();if(!t||!t.isConnected)return;passNative=true;try{t.showPicker?t.showPicker():t.click()}catch(e){t.click()}setTimeout(()=>passNative=false,0)});
+ document.addEventListener('click',e=>{const el=e.target.closest&&e.target.closest('input[type=color]');if(!el||passNative)return;e.preventDefault();if(target===el&&!box.hidden)close();else open(el)},true);
  document.addEventListener('pointerdown',e=>{if(!box.hidden&&!box.contains(e.target)&&e.target!==target)close()},true);
  box.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();close()}});
  let drag=false;const fromXY=e=>{const r=sv.getBoundingClientRect();Sa=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));Va=1-Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));apply()};
