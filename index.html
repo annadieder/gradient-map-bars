@@ -23,7 +23,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .stop .rname{font-size:13px;margin-left:4px}
 .stop .ctag{font-size:12px;color:var(--mute);margin-left:2px}
 /* our own colour picker (the browser's one cannot take a hex code everywhere) */
-.cpk{position:fixed;z-index:200;width:252px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;box-shadow:0 6px 24px rgba(0,0,0,.22)}
+.cpk{position:fixed;z-index:200;width:232px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;box-shadow:0 6px 24px rgba(0,0,0,.22)}
 .cpk-sv{position:relative;height:140px;border-radius:6px;cursor:crosshair;touch-action:none;background:linear-gradient(to top,#000,rgba(0,0,0,0)),linear-gradient(to right,#fff,var(--hue,red))}
 .cpk-dot{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.5);pointer-events:none}
 .cpk-hue{width:100%;margin:10px 0 6px;-webkit-appearance:none;appearance:none;height:12px;border-radius:6px;background:linear-gradient(to right,red,#ff0,lime,cyan,blue,#f0f,red)}
@@ -34,7 +34,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .cpk-row input{min-height:30px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:2px 5px;color:var(--ink)}
 #cpkHex{width:92px;font:13px ui-monospace,Menlo,monospace;text-transform:lowercase}
 .cpk-row input[type=number]{width:54px}
-.cpk-row .btn{min-height:30px;padding:4px 9px;font-size:12.5px;flex:1 1 auto;white-space:nowrap}
+.cpk-drop{margin-left:auto;width:32px;height:30px;display:grid;place-items:center;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);cursor:pointer;padding:0}.cpk-drop:hover{border-color:var(--ink)}
 .cpk-prev{width:30px;height:30px;border-radius:6px;border:1px solid var(--line);flex:none}
 #customBox{margin-top:8px}.edhd{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;color:var(--mute);min-height:34px}
 label.off{opacity:.4;cursor:not-allowed}label.off input{cursor:not-allowed}
@@ -189,9 +189,8 @@ textarea{width:100%;height:110px;border:1px solid var(--line);border-radius:6px;
 <div id="cpk" class="cpk" hidden role="dialog" aria-label="Pick a colour">
   <div class="cpk-sv" id="cpkSV" aria-hidden="true"><div class="cpk-dot" id="cpkDot"></div></div>
   <input type="range" id="cpkHue" class="cpk-hue" min="0" max="360" step="1" aria-label="Hue">
-  <div class="cpk-row"><span class="cpk-prev" id="cpkPrev"></span><label>Hex <input type="text" id="cpkHex" maxlength="7" spellcheck="false" aria-label="Hex code"></label></div>
+  <div class="cpk-row"><span class="cpk-prev" id="cpkPrev"></span><label>Hex <input type="text" id="cpkHex" maxlength="7" spellcheck="false" aria-label="Hex code"></label><button type="button" id="cpkDrop" class="cpk-drop" title="Pick a colour from anywhere on your screen" aria-label="Eyedropper"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg></button></div>
   <div class="cpk-row"><label>R <input type="number" id="cpkR" min="0" max="255" aria-label="Red"></label><label>G <input type="number" id="cpkG" min="0" max="255" aria-label="Green"></label><label>B <input type="number" id="cpkB" min="0" max="255" aria-label="Blue"></label></div>
-  <div class="cpk-row"><button type="button" class="btn" id="cpkDrop" title="Pick a colour from anywhere on your screen">Eyedropper</button><button type="button" class="btn" id="cpkSys" title="Open your browser's or system's own colour picker">System picker</button></div>
 </div>
 <script src="vendor/d3.min.js"></script>
 <script src="vendor/d3-geo-projection.min.js"></script>
@@ -332,7 +331,16 @@ function resolve(name,country,state,fuzzy=true,region='',opt={}){
   if(pool.length){const top=pool[0],nx=pool[1];
     if(!nx||C[nx][5]*(opt.ratio||10)<=C[top][5])return done({sure:true,best:top,cands:pool.slice(0,6)});
     return done({sure:false,why:'more than one place has this name',best:top,cands:pool.slice(0,6)})}
-  /* not exact: collect likely matches, best first, and ask */
+  /* not exact: metro-style names. Drop a trailing ", NSW" / ", OR-WA" (a US one says which state), words like Greater,
+     Metro or Exurbs; for "Bristol-Bath" or "Warrington & Cheshire" the first place named. A clear match is taken. */
+  if(!opt.sub){const sub={...opt,sub:1},m=raw.match(/^(.+?)\s*,\s*(.+)$/);let base=m?m[1]:raw,st=state,co=country;
+    if(m){const q=m[2].split(/[\s\-\/,]+/)[0],sk=areaKeyUS(q),usOK=!cc||cc==='US';
+      if(!state&&usOK&&ST_BOX[sk])st=q;else if(!country&&!state&&ccOf(m[2]))co=m[2]}
+    base=base.replace(/\([^)]*\)/g,' ').replace(/\b(greater|metro(politan)?|area|region|exurbs?|suburbs?|urban|city of|msa|cbsa|cma|conurbation|built up)\b/gi,' ').replace(/\s+/g,' ').trim();
+    const tries=[base,...base.split(/\s*[-–—\/&+]\s*|\s+and\s+/i)].filter((x,i,a)=>x&&a.indexOf(x)===i&&norm(x)!==k);
+    for(const t of tries){let r=resolve(t,co,st,false,region,sub);if(!r.sure&&st!==state&&!r.cands.length)r=resolve(t,co,state,false,region,sub);
+      if(r.sure)return done({...r,cands:r.cands});if(r.why==='more than one place has this name')return done(r)}}
+  /* still not found: collect likely matches, best first, and ask */
   let cands=[],why='';const add=(arr,w)=>{arr=arr.filter(i=>!cands.includes(i));if(arr.length&&!why)why=w;cands.push(...arr)};
   const strip=raw.replace(/\([^)]*\)/g,' ').replace(/\b(S\.?A\.?R\.?|special administrative region|metro(politan)?( area| region)?|greater|urban area|area|city of)\b/gi,' ').replace(/\s+/g,' ').trim();
   if(strip&&norm(strip)!==k)add(fit(look(norm(strip))),'not an exact name match');
@@ -503,7 +511,7 @@ async function addLatLong(){
     const ccs=ITEMS.map(it=>{const r=res.get(it);return usCtx?'US':ccOf(it.country)||(r&&r.sure?CITIES[r.best][2]:it.cc||'')}).filter(Boolean),cnt=d3.rollup(ccs,v=>v.length,x=>x),
       top=[...cnt].sort((a,b)=>b[1]-a[1])[0],dom=top&&ccs.length>=3&&top[1]/ccs.length>=.6?top[0]:'';
     todo.forEach(it=>{const k=gkey(it);let r=res.get(it);
-      if(!r.sure&&dom&&!it.country&&!usCtx){const r2=resolve(it.name,dom,it.state,true,'',{ratio:3});if(r2.cands.length)r=r2}
+      if(!r.sure&&dom&&!it.country&&!usCtx){const r2=resolve(it.name,dom,it.state,true,'',{ratio:2});if(r2.cands.length)r=r2}
       if(r.sure){const c=CITIES[r.best];S.coords[k]=[c[3],c[4],c[2]];delete ASK[k]}else ASK[k]=r});
     save();
   }catch(e){say('Could not load the city list.')}
@@ -764,7 +772,10 @@ function buildPoints(T,SC,used){
   const main=all.filter(n=>!inZ(n)),ins=all.filter(inZ).map(n=>({it:n.it,x:I.c1[0]+(n.x-I.c0[0])*k,y:I.c1[1]+(n.y-I.c0[1])*k}));
   const under=main.filter(n=>Math.hypot(n.x-I.c1[0],n.y-I.c1[1])<I.r1+R).map(n=>n.it.name);
   INSET_MSG=[!ins.length?'No places in the zoomed area':'',under.length?'Hidden under the inset: '+under.join(', '):''].filter(Boolean).join(' · ');
-  return pointLayers(main,AW,used,'',SC)+insetGroup(T,SC,used,pointLayers(ins,I.c1[0]+I.r1,used,'Inset ',SC))}
+  /* the zoomed places also keep their markers (no labels) on the main map, under the inset, so moving the inset in
+     Illustrator shows them in place */
+  const zoom=all.filter(inZ);
+  return pointLayers(main,AW,used,'',SC)+(zoom.length?pointLayers(zoom,AW,used,'Under inset ',SC,true):'')+insetGroup(T,SC,used,pointLayers(ins,I.c1[0]+I.r1,used,'Inset ',SC))}
 /* the inset itself: background, zoomed basemap (line widths divided by the zoom, ids made unique) and the given
    markers or labels, clipped by the circle; plus the circle's outline */
 function insetGroup(T,SC,used,marks){
@@ -776,7 +787,7 @@ function insetGroup(T,SC,used,marks){
   return G('Europe inset',`<defs><clipPath id="${clipId}"><circle ${circ}/></clipPath></defs>`+G('Inset contents',inner,used,` clip-path="url(#${clipId})"`)+
       `<circle id="${aiId('Inset frame',used)}" ${circ} fill="none" stroke="${ink}" stroke-width="1"/>`,used)}
 /* markers, leader lines, ranks and labels for one set of places; xMax is the right edge labels must stay inside */
-function pointLayers(list,xMax,used,pre,SC){
+function pointLayers(list,xMax,used,pre,SC,bare){
   const ink=inkHex(),bg=bgHex(),fs=MFS(),R=+S.r||7,pin=S.marker==='pin',H=R*2.6;
   const strokeOf=c=>S.ptStroke==='none'?'none':S.ptStroke==='ink'?ink:S.ptStroke==='bg'?bg:d3.color(c).darker(2.6).formatHex();
   const nodes=list.map(({it,x,y})=>{const hy=pin?y-(H-R):y;return{it,ox:x,oy:y,x,y:hy,hx:x,hy}});
@@ -796,6 +807,7 @@ function pointLayers(list,xMax,used,pre,SC){
       ranks+=`<text x="${(bx+ox).toFixed(2)}" y="${(cy+rf*.358).toFixed(2)}" text-anchor="middle" font-family="${esc(S.font)}" font-size="${rf}" font-weight="700" fill="${onColor(c)}">${esc(t)}</text>`}
     const ly=cy+fs*.35,lw=(S.mapName?tw(it.name,fs):0)+(S.mapName&&S.mapValue?6:0)+(S.mapValue?tw(mapText(it),fs):0),left=bx+R+5+lw>xMax-4;
     let lx=left?bx-R-5-lw:bx+R+5;
+    if(bare)return;
     if(S.mapName){names+=TX(lx,ly,it.name,{fs,fill:ink});lx+=tw(it.name,fs)+6}
     if(S.mapValue)vals+=TX(lx,ly,mapText(it),{fs,fill:ink});
   });
@@ -1056,11 +1068,12 @@ $('#dlSvg').onclick=async()=>{const svg=exportSvg(),name='gradient-map-bars.svg'
    const r=el.getBoundingClientRect(),w=box.offsetWidth,h=box.offsetHeight;
    box.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';box.style.top=(r.bottom+6+h>innerHeight-8?Math.max(8,r.top-h-6):r.bottom+6)+'px';hex.focus();hex.select()}
  function close(){if(box.hidden)return;box.hidden=true;const t=target;target=null;if(t&&t.isConnected)t.focus()}
- /* Eyedropper: the browser's screen colour picker where it has one (Chrome, Edge). System picker: the browser's own
-   colour dialog (in Safari this is the macOS colour panel, which has its own eyedropper). */
- let passNative=false;const drop=$('#cpkDrop');if(!window.EyeDropper)drop.hidden=true;
- drop.addEventListener('click',async()=>{const t=target;try{const r=await new EyeDropper().open();if(target!==t||!r||!r.sRGBHex)return;const c=d3.rgb(r.sRGBHex);setRgb(c.r,c.g,c.b);apply()}catch(e){}});
- $('#cpkSys').addEventListener('click',()=>{const t=target;close();if(!t||!t.isConnected)return;passNative=true;try{t.showPicker?t.showPicker():t.click()}catch(e){t.click()}setTimeout(()=>passNative=false,0)});
+ /* eyedropper: the browser's screen colour picker (Chrome, Edge); where there is none (Safari, Firefox) the system colour
+   panel, which has its own eyedropper */
+ let passNative=false;
+ $('#cpkDrop').addEventListener('click',async()=>{const t=target;
+   if(window.EyeDropper){try{const r=await new EyeDropper().open();if(target!==t||!r||!r.sRGBHex)return;const c=d3.rgb(r.sRGBHex);setRgb(c.r,c.g,c.b);apply()}catch(e){}return}
+   close();if(!t||!t.isConnected)return;passNative=true;try{t.showPicker?t.showPicker():t.click()}catch(e){t.click()}setTimeout(()=>passNative=false,0)});
  document.addEventListener('click',e=>{const el=e.target.closest&&e.target.closest('input[type=color]');if(!el||passNative)return;e.preventDefault();if(target===el&&!box.hidden)close();else open(el)},true);
  document.addEventListener('pointerdown',e=>{if(!box.hidden&&!box.contains(e.target)&&e.target!==target)close()},true);
  box.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();close()}});
