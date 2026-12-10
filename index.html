@@ -22,6 +22,19 @@ button,input,select,textarea{font:inherit;color:inherit}
 #colPick{flex-direction:column;align-items:stretch;gap:6px}#colPick label{display:flex;justify-content:space-between;align-items:center;gap:8px}#colPick select{flex:1;max-width:190px}
 .stop .rname{font-size:13px;margin-left:4px}
 .stop .ctag{font-size:12px;color:var(--mute);margin-left:2px}
+/* our own colour picker (the browser's one cannot take a hex code everywhere) */
+.cpk{position:fixed;z-index:200;width:232px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;box-shadow:0 6px 24px rgba(0,0,0,.22)}
+.cpk-sv{position:relative;height:140px;border-radius:6px;cursor:crosshair;touch-action:none;background:linear-gradient(to top,#000,rgba(0,0,0,0)),linear-gradient(to right,#fff,var(--hue,red))}
+.cpk-dot{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.5);pointer-events:none}
+.cpk-hue{width:100%;margin:10px 0 6px;-webkit-appearance:none;appearance:none;height:12px;border-radius:6px;background:linear-gradient(to right,red,#ff0,lime,cyan,blue,#f0f,red)}
+.cpk-hue::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:#fff;border:1px solid #555}
+.cpk-hue::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:#fff;border:1px solid #555}
+.cpk-row{display:flex;gap:6px;align-items:center;margin-top:6px;font-size:12.5px;color:var(--mute)}
+.cpk-row label{display:flex;gap:4px;align-items:center}
+.cpk-row input{min-height:30px;border:1px solid var(--line);border-radius:6px;background:var(--bg);padding:2px 5px;color:var(--ink)}
+#cpkHex{width:92px;font:13px ui-monospace,Menlo,monospace;text-transform:lowercase}
+.cpk-row input[type=number]{width:54px}
+.cpk-prev{width:30px;height:30px;border-radius:6px;border:1px solid var(--line);flex:none}
 #customBox{margin-top:8px}.edhd{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;color:var(--mute);min-height:34px}
 label.off{opacity:.4;cursor:not-allowed}label.off input{cursor:not-allowed}
 p.note{font-style:italic;font-weight:300;font-size:12px;color:var(--mute);margin:-4px 0 8px}
@@ -110,7 +123,7 @@ textarea{width:100%;height:110px;border:1px solid var(--line);border-radius:6px;
   <div class="grads" id="grads"></div>
   <button class="cusbtn" id="cusBtn"><i></i>Custom</button>
   <div id="customBox"><div class="edhd"><span id="edName"></span><button class="btn" id="gradReset">Reset to default</button></div><div id="stops"></div>
-    <div class="row"><button class="btn" id="addStop">+ Colour</button><button class="btn" id="addLow">+ Low side</button><button class="btn" id="addHigh">+ High side</button><input type="text" id="hexPaste" placeholder="Paste a list of hex codes" style="flex:1;min-width:120px"></div></div>
+    <div class="row"><button class="btn" id="addStop">+ Colour</button><button class="btn" id="addLow">+ Low side</button><button class="btn" id="addHigh">+ High side</button></div></div>
   <div class="row"><label><input type="checkbox" data-k="rev"> Flip</label><label id="divMidBox">Centre value <input type="text" data-k="divMid" id="divMidIn" style="width:90px" aria-label="Centre value of the diverging gradient"></label></div>
   </div>
   <div id="regBox" class="hide"><div id="regList"></div></div>
@@ -119,7 +132,6 @@ textarea{width:100%;height:110px;border:1px solid var(--line);border-radius:6px;
   <div class="row"><label><input type="checkbox" data-k="showName"> Name</label><select data-k="namePos" aria-label="Name position"><option value="outStart">Before bar</option><option value="inStart">Inside start</option><option value="inEnd">Inside end</option><option value="outEnd">After bar</option></select></div>
   <div class="row"><label><input type="checkbox" data-k="showValue"> Value</label><select data-k="valuePos" aria-label="Value position"><option value="outStart">Before bar</option><option value="inStart">Inside start</option><option value="inEnd">Inside end</option><option value="outEnd">After bar</option></select></div>
   <div class="row" id="avRank"><label><input type="checkbox" data-k="rank"> Rank</label><select data-k="rankPos" aria-label="Rank position"><option value="left">Left of name</option><option value="right">Right of name</option></select></div>
-  <div class="row" id="avHeaders"><label><input type="checkbox" data-k="headers"> Column titles</label></div>
   <div class="row" id="avMapLab"><span class="sub">Map</span><label><input type="checkbox" data-k="mapName"> Name</label><label><input type="checkbox" data-k="mapValue"> Value</label><select data-k="mapValCol" id="mapValSel" aria-label="Value shown on the map"></select><label>Size <input type="number" data-k="mapFs" step="1" min="6"></label></div>
   <div class="affix">
     <div class="afhd">Add text before or after values</div>
@@ -175,6 +187,12 @@ textarea{width:100%;height:110px;border:1px solid var(--line);border-radius:6px;
 </section>
 </div>
 
+<div id="cpk" class="cpk" hidden role="dialog" aria-label="Pick a colour">
+  <div class="cpk-sv" id="cpkSV" aria-hidden="true"><div class="cpk-dot" id="cpkDot"></div></div>
+  <input type="range" id="cpkHue" class="cpk-hue" min="0" max="360" step="1" aria-label="Hue">
+  <div class="cpk-row"><span class="cpk-prev" id="cpkPrev"></span><label>Hex <input type="text" id="cpkHex" maxlength="7" spellcheck="false" aria-label="Hex code"></label></div>
+  <div class="cpk-row"><label>R <input type="number" id="cpkR" min="0" max="255" aria-label="Red"></label><label>G <input type="number" id="cpkG" min="0" max="255" aria-label="Green"></label><label>B <input type="number" id="cpkB" min="0" max="255" aria-label="Blue"></label></div>
+</div>
 <script src="vendor/d3.min.js"></script>
 <script src="vendor/d3-geo-projection.min.js"></script>
 <script>
@@ -212,7 +230,7 @@ const MAPNAME={world:'World',us:'USA',na:'North America',europe:'Europe'};
 
 const D={data:'',coords:{},grad:'viridis',custom:['#2b1a5e','#c2367a','#ffcf5c'],gradEdit:{},gradType:'linear',dgrad:'orTeal',divMid:'',rev:false,scale:'linear',
   bg:'light',bgc:'#f3ede4',r:7,ptStroke:'dark',marker:'dot',mRank:false,spread:false,barMode:'scaled',flags:'none',iso:false,mapName:false,mapValue:false,mapFs:20,euInset:false,view:'fit',
-  cols:2,sort:'asis',sort2:'asis',shared:true,headers:true,rank:true,showName:true,namePos:'outStart',showValue:true,valuePos:'outEnd',
+  cols:2,sort:'asis',sort2:'asis',shared:true,headers:false,rank:true,showName:true,namePos:'outStart',showValue:true,valuePos:'outEnd',
   barH:26,barGap:12,colGap:60,font:'Arial',fs:20,prefix:'',suffix:'',fmt:'comma',legTitle:'',legTicks:3,rankPos:'left',rankPre:'',rankSuf:'',valPre:'',valSuf:'',mapPre:'',mapSuf:'',mapValCol:'',colorBy:'gradient',regColors:{},valCol:'',labCol:'',sig:''};
 const V='20261210b',NC={cache:'no-store'};
 const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
@@ -513,7 +531,7 @@ function renderGrads(){const id=curId(),div=isDiv();
   $('#grads').innerHTML=(div?DIV_ROWS:GRAD_ROWS).map(row=>row.map(g=>`<button data-g="${g.id}" title="${esc(g.name)}${S.gradEdit[g.id]?' (edited)':''}" aria-label="${esc(g.name)}" class="${id===g.id?'on':''}" style="background:${css(gradOf(g.id))}"></button>`).join('')+'<span></span>'.repeat(Math.max(0,6-row.length))).join('');
   $('#cusBtn').classList.toggle('hide',div);$('#cusBtn').classList.toggle('on',id==='custom');$('#cusBtn i').style.background=css(gradOf('custom'));
   const pre=id!=='custom';$('#edName').textContent=pre?'Editing '+GDEF[id].name+(S.gradEdit[id]?' (edited)':''):'Editing your custom gradient';
-  $('#gradReset').classList.toggle('hide',!(pre&&S.gradEdit[id]));$('#hexPaste').classList.toggle('hide',pre);
+  $('#gradReset').classList.toggle('hide',!(pre&&S.gradEdit[id]));
   $('#addStop').classList.toggle('hide',div);$('#addLow').classList.toggle('hide',!div);$('#addHigh').classList.toggle('hide',!div);$('#divMidBox').classList.toggle('hide',!div);
   const g=gradOf(id),cs=g.colors,m=g.mid;
   $('#stops').innerHTML=cs.map((c,i)=>{const centre=m!=null&&i===m,canDel=m==null?cs.length>2:!centre&&(i<m?m>1:cs.length-1-m>1);
@@ -533,11 +551,10 @@ $('#addStop').onclick=()=>{const g=editable();g.colors.push(g.colors[g.colors.le
 $('#addLow').onclick=()=>{const g=editable();g.colors.unshift(g.colors[0]);g.mid++;save();renderGrads();render()};
 $('#addHigh').onclick=()=>{const g=editable();g.colors.push(g.colors[g.colors.length-1]);save();renderGrads();render()};
 $('#gradReset').onclick=()=>{delete S.gradEdit[curId()];save();renderGrads();render()};
-$('#hexPaste').addEventListener('change',e=>{const h=(e.target.value.match(/#?[0-9a-f]{6}\b/gi)||[]).map(x=>'#'+x.replace('#','').toLowerCase());if(h.length>1){S.custom=h;S.grad='custom';save();renderGrads();render();e.target.value=''}});
 /* runs after the generic switch handler has stored the new choice */
 $('[data-k=gradType]').addEventListener('click',()=>setTimeout(()=>{renderGrads();render()}));
-/* the value the centre colour sits on: typed by you, else 0 when the data has negatives and positives, else the average */
-const autoMid=()=>{const v=ITEMS.map(i=>i.value);if(!v.length)return 0;const mn=d3.min(v),mx=d3.max(v);return mn<0&&mx>0?0:d3.mean(v)};
+/* the value the centre colour sits on: typed by you, else the middle of the data's range */
+const autoMid=()=>{const v=ITEMS.map(i=>i.value);if(!v.length)return 0;return(d3.min(v)+d3.max(v))/2};
 const divMid=()=>{const n=num(S.divMid);return isNaN(n)?autoMid():n};
 const updMidHint=()=>{const el=$('#divMidIn');if(el)el.placeholder='auto: '+(ITEMS.length?+autoMid().toFixed(2):0)};
 let rafR=0;const renderSoon=()=>{if(rafR)return;rafR=requestAnimationFrame(()=>{rafR=0;render()})};
@@ -558,7 +575,7 @@ function colorScale(){
   else if(S.scale==='rank'){const s=[...new Set(vals)].sort((a,b)=>a-b);t=v=>s.length<2?0:d3.bisectLeft(s,v)/(s.length-1);inv=p=>s[Math.round(p*(s.length-1))]}
   else if(isDiv()){const m=divMid();t=v=>v<=m?(m>min?.5*(v-min)/(m-min):.5):(max>m?.5+.5*(v-m)/(max-m):.5);inv=p=>p<=.5?min+(m-min)*p/.5:m+(max-m)*(p-.5)/.5}
   else{t=v=>(v-min)/(max-min||1);inv=p=>min+p*(max-min)}
-  return{c:v=>f(t(v)),inv,f};
+  return{c:v=>f(t(v)),inv,f,min,max};
 }
 const fmtNum=v=>{let s;if(S.fmt==='short'){const a=Math.abs(v);s=a>=1e9?(v/1e9).toFixed(1)+'B':a>=1e6?(v/1e6).toFixed(1)+'M':a>=1e3?(v/1e3).toFixed(1)+'K':d3.format(',')(Math.round(v))}else if(S.fmt==='raw')s=String(+v.toFixed(2));else s=d3.format(',')(Math.round(v*100)/100);return S.prefix+s+S.suffix};
 const fmtExact=(v,gi)=>{const f=GFMT[gi]||{p:S.prefix,s:S.suffix};return f.p+d3.format(',')(Math.round(v*100)/100)+f.s};
@@ -675,12 +692,10 @@ function needCountries(){return effFlags()!=='none'||isoOn()}
 function setAvail(el,ok,why){if(!el)return;el.classList.toggle('off',!ok);el.title=ok?'':why;
   el.querySelectorAll('input,select,button,textarea').forEach(e=>e.disabled=!ok);if(el.matches('input,select,button'))el.disabled=!ok}
 function availability(){const n=ITEMS.length>0,two=+S.cols===2;
-  const titlesAvail=n&&(two?GROUPS.length>=2:GROUPS.length===1)&&!GROUPS.every(g=>g.noHead);
   setAvail($('#avFlags'),flagsOK(),n?'All places are in the US':'Load data first');
   setAvail($('#avIso'),isoOK(),!n?'Load data first':allUS()?'All places are in the US':'The names are already countries');
   setAvail($('#avRank'),HASRANK,'Your data has no rank column');
   ['#afRankLab','[data-k=rankPre]','[data-k=rankSuf]'].forEach(q=>setAvail($(q),HASRANK,'Your data has no rank column'));
-  setAvail($('#avHeaders'),titlesAvail,!n?'Load data first':GROUPS.every(g=>g.noHead)?'Your data has no header row':two&&GROUPS.length<2?'Titles come from two side-by-side tables':'Load data first');
   setAvail($('#avMapLab'),n&&(hasPoints()||!!AREA),'Locate places first (Add lat/long)');
   setAvail($('#avStops'),!byRegion(),'Not used when colouring by region');
   setAvail($('#mkBox'),hasPoints(),'Needs city-level data with lat/long');
@@ -812,8 +827,13 @@ function buildBars(width,SC,used,y0){
   const bottom=y0+headH+Math.max(0,...cols.map(c=>c.length))*rowH-(+S.barGap);
   return{bars:G('Bar chart',out,used),h:Math.ceil(bottom+M)};
 }
-/* the exported legend uses exactly the gradient's own stops (Flip applied) */
-const legendStops=()=>liveStops().map(([o,c])=>[o/100,c]);
+/* The legend bar is to scale: equal steps along it are equal steps in value. Linear gradients use the gradient's own
+   stops (Flip applied). Diverging ones move each stop to the value it stands for, so with data 0–10 and a centre of 2 the
+   centre colour sits 20% along the bar: the low side is squeezed into 0–2 and the high side spread over 2–10. */
+function legendStops(SC){const st=liveStops().map(([o,c])=>[o/100,c]);if(!isDiv()||!SC||SC.max===SC.min)return st;
+  const pos=v=>(v-SC.min)/(SC.max-SC.min),out=[[0,SC.c(SC.min)]];
+  st.forEach(([o,c])=>{const p=pos(SC.inv(o));if(p>1e-6&&p<1-1e-6)out.push([p,c])});
+  out.push([1,SC.c(SC.max)]);return out.sort((a,b)=>a[0]-b[0])}
 function buildLegend(SC,used,y0){
   if(!ITEMS||!ITEMS.length)return{defs:'',svg:'',h:0};
   if(byRegion()){const ink=inkHex(),fs=FS(),sw=Math.round(fs*.8),g=10,gap=28,maxW=AW-2*MARGIN;
@@ -824,13 +844,16 @@ function buildLegend(SC,used,y0){
       ln.forEach(it=>{out+=G(it.r,`<rect x="${x.toFixed(2)}" y="${(yy+(lh-12-sw)/2).toFixed(2)}" width="${sw}" height="${sw}" rx="2" fill="${S.regColors[it.r]}"/>`+TX(x+sw+g,yy+(lh-12)/2+fs*.35,it.r,{fs,fill:ink}),used);x+=it.w+gap})});
     const title=S.legTitle?`<text id="${aiId('Legend title',used)}" x="${AW/2}" y="${(ly0-10).toFixed(2)}" text-anchor="middle" font-family="${esc(S.font)}" font-size="${fs}" font-weight="700" fill="${ink}">${esc(S.legTitle)}</text>`:'';
     return{defs:'',svg:G('Legend',title+G('Regions',out,used),used),h:Math.ceil(ly0-y0+lines.length*lh)}}
-  const ink=inkHex(),fs=FS(),LW=360,LH=16,nT0=Math.max(2,Math.min(11,Math.round(+S.legTicks)||3)),nT=isDiv()&&nT0%2===0?nT0+1:nT0,lx=(AW-LW)/2,ly=y0+(S.legTitle?fs+10:0);
+  const ink=inkHex(),fs=FS(),LW=360,LH=16,nT=Math.max(2,Math.min(11,Math.round(+S.legTicks)||3)),lx=(AW-LW)/2,ly=y0+(S.legTitle?fs+10:0);
+  /* evenly spaced ticks in value; a diverging gradient also gets a tick at its centre value (nearby ticks make room) */
+  let tk=[...Array(nT)].map((_,i)=>({p:i/(nT-1),v:SC.min+i/(nT-1)*(SC.max-SC.min)}));
+  if(isDiv()&&SC.max>SC.min){const m=divMid(),pm=(m-SC.min)/(SC.max-SC.min);if(pm>.06&&pm<.94){tk=tk.filter((t,i)=>i===0||i===nT-1||Math.abs(t.p-pm)>.14);tk.push({p:pm,v:m});tk.sort((a,b)=>a.p-b.p)}}
   let ticks='',tlabs='';
-  for(let i=0;i<nT;i++){const p=i/(nT-1),x=lx+p*LW;ticks+=`<line x1="${x.toFixed(2)}" y1="${ly+LH}" x2="${x.toFixed(2)}" y2="${ly+LH+6}" stroke="${ink}" stroke-width="1"/>`;
-    tlabs+=`<text x="${x.toFixed(2)}" y="${(ly+LH+8+fs).toFixed(2)}"${i===0?'':i===nT-1?' text-anchor="end"':' text-anchor="middle"'} font-family="${esc(S.font)}" font-size="${fs}" fill="${ink}">${esc(fmtNum(SC.inv(p)))}</text>`}
+  tk.forEach(({p,v})=>{const x=lx+p*LW;ticks+=`<line x1="${x.toFixed(2)}" y1="${ly+LH}" x2="${x.toFixed(2)}" y2="${ly+LH+6}" stroke="${ink}" stroke-width="1"/>`;
+    tlabs+=`<text x="${x.toFixed(2)}" y="${(ly+LH+8+fs).toFixed(2)}"${p<=0?'':p>=1?' text-anchor="end"':' text-anchor="middle"'} font-family="${esc(S.font)}" font-size="${fs}" fill="${ink}">${esc(fmtNum(v))}</text>`});
   const title=S.legTitle?`<text id="${aiId('Legend title',used)}" x="${AW/2}" y="${(ly-10).toFixed(2)}" text-anchor="middle" font-family="${esc(S.font)}" font-size="${fs}" font-weight="700" fill="${ink}">${esc(S.legTitle)}</text>`:'';
   const svg=G('Legend',title+`<rect id="${aiId('Gradient bar',used)}" x="${lx}" y="${ly}" width="${LW}" height="${LH}" fill="url(#Legend_gradient)"/>`+G('Tick marks',ticks,used)+G('Tick labels',tlabs,used),used);
-  const defs=`<defs><linearGradient id="Legend_gradient" x1="0" y1="0" x2="1" y2="0">${legendStops().map(([o,c])=>`<stop offset="${+(o*100).toFixed(2)}%" stop-color="${c}"/>`).join('')}</linearGradient></defs>`;
+  const defs=`<defs><linearGradient id="Legend_gradient" x1="0" y1="0" x2="1" y2="0">${legendStops(SC).map(([o,c])=>`<stop offset="${+(o*100).toFixed(2)}%" stop-color="${c}"/>`).join('')}</linearGradient></defs>`;
   return{defs,svg,h:Math.ceil(ly-y0+LH+8+fs)};
 }
 let tplDrawn='';
@@ -972,6 +995,38 @@ $('#dlSvg').onclick=async()=>{const svg=exportSvg(),name='gradient-map-bars.svg'
   if(DL){try{await DL.save({filename:name,data:svg});say('Saved')}catch(e){say(e&&e.code==='declined'?'Cancelled':'Download unavailable here')}return}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)};
 
+/* ---------- colour picker ----------
+   Clicking any colour swatch opens this instead of the browser's picker: a colour square, hue, hex and R/G/B.
+   Each change is written back to the swatch as an input event, so the swatch's own handler does the rest. */
+{const box=$('#cpk'),sv=$('#cpkSV'),dot=$('#cpkDot'),hue=$('#cpkHue'),hex=$('#cpkHex'),R=$('#cpkR'),Gi=$('#cpkG'),Bi=$('#cpkB'),prev=$('#cpkPrev');
+ let target=null,H=0,Sa=0,Va=0;
+ const toHsv=(r,g,b)=>{r/=255;g/=255;b/=255;const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let h=0;
+   if(d){h=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;h*=60;if(h<0)h+=360}return[h,mx?d/mx:0,mx]};
+ const toRgb=(h,s,v)=>{const f=n=>{const k=(n+h/60)%6;return Math.round(255*(v-v*s*Math.max(0,Math.min(k,4-k,1))))};return[f(5),f(3),f(1)]};
+ const hx=([r,g,b])=>'#'+[r,g,b].map(x=>x.toString(16).padStart(2,'0')).join('');
+ function show(skip){const rgb=toRgb(H,Sa,Va),h=hx(rgb);box.style.setProperty('--hue',`hsl(${H},100%,50%)`);
+   dot.style.left=(Sa*100)+'%';dot.style.top=((1-Va)*100)+'%';prev.style.background=h;
+   if(skip!=='hue')hue.value=Math.round(H);if(skip!=='hex')hex.value=h;if(skip!=='rgb'){R.value=rgb[0];Gi.value=rgb[1];Bi.value=rgb[2]}return h}
+ function apply(skip){const h=show(skip);if(target&&target.isConnected){target.value=h;target.dispatchEvent(new Event('input',{bubbles:true}))}else close()}
+ function setRgb(r,g,b){[H,Sa,Va]=toHsv(r,g,b)}
+ function open(el){target=el;const c=d3.rgb(el.value);setRgb(c.r,c.g,c.b);show();box.hidden=false;
+   const r=el.getBoundingClientRect(),w=box.offsetWidth,h=box.offsetHeight;
+   box.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px';box.style.top=(r.bottom+6+h>innerHeight-8?Math.max(8,r.top-h-6):r.bottom+6)+'px';hex.focus();hex.select()}
+ function close(){if(box.hidden)return;box.hidden=true;const t=target;target=null;if(t&&t.isConnected)t.focus()}
+ document.addEventListener('click',e=>{const el=e.target.closest&&e.target.closest('input[type=color]');if(!el)return;e.preventDefault();if(target===el&&!box.hidden)close();else open(el)},true);
+ document.addEventListener('pointerdown',e=>{if(!box.hidden&&!box.contains(e.target)&&e.target!==target)close()},true);
+ box.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();close()}});
+ let drag=false;const fromXY=e=>{const r=sv.getBoundingClientRect();Sa=Math.max(0,Math.min(1,(e.clientX-r.left)/r.width));Va=1-Math.max(0,Math.min(1,(e.clientY-r.top)/r.height));apply()};
+ sv.addEventListener('pointerdown',e=>{drag=true;sv.setPointerCapture(e.pointerId);fromXY(e)});
+ sv.addEventListener('pointermove',e=>{if(drag)fromXY(e)});
+ sv.addEventListener('pointerup',()=>drag=false);
+ hue.addEventListener('input',()=>{H=+hue.value;apply('hue')});
+ hex.addEventListener('input',()=>{const m=hex.value.trim().match(/^#?([0-9a-f]{6}|[0-9a-f]{3})$/i);if(!m)return;let h=m[1];if(h.length===3)h=h.replace(/./g,c=>c+c);
+   setRgb(parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16));apply('hex')});
+ hex.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();close()}});
+ [R,Gi,Bi].forEach(el=>el.addEventListener('input',()=>{const v=[R,Gi,Bi].map(x=>Math.max(0,Math.min(255,Math.round(+x.value||0))));setRgb(...v);apply('rgb')}));
+}
+
 /* ---------- tooltip ---------- */
 {const tip=document.createElement('div');tip.id='mapTip';document.body.appendChild(tip);const svg=document.getElementById('mapSvg');let _last=null;
 svg.addEventListener('mousemove',e=>{
@@ -983,7 +1038,7 @@ svg.addEventListener('mousemove',e=>{
   tip.style.top=Math.max(e.clientY-tip.offsetHeight-8,8)+'px'});
 svg.addEventListener('mouseleave',()=>{tip.style.display='none';_last=null})}
 
-window.__dbg=()=>({ccOf,geocode,exportSvg,availability,areaCentre,TCACHE,ROLES,GROUPS,ITEMS,REGIONS,HASRANK,S,valText,countryOf,FIDX,flagSvg});
+window.__dbg=()=>({colorScale,ccOf,geocode,exportSvg,availability,areaCentre,TCACHE,ROLES,GROUPS,ITEMS,REGIONS,HASRANK,S,valText,countryOf,FIDX,flagSvg});
 syncControls();renderGrads();readData();render();
 }
 </script>
